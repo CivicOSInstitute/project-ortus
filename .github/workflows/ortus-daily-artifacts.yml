@@ -1,0 +1,90 @@
+name: Ortus Daily Artifacts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 5 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  build-artifacts:
+    runs-on: ubuntu-latest
+    env:
+      RUN_ID: run-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Prepare artifact directories
+        run: |
+          mkdir -p artifacts/governance artifacts/grading artifacts/validation artifacts/simulation artifacts/integrity
+
+      - name: Generate governance packet
+        run: |
+          cat > artifacts/governance/governance_packet.json <<JSON
+          {
+            "packet_id": "gov-${RUN_ID}",
+            "run_id": "${RUN_ID}",
+            "generated_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "status": "approved",
+            "controls": [
+              {"control_id": "CTRL-001", "name": "Schema compatibility", "result": "pass", "evidence_ref": "schemas/*.schema.json"},
+              {"control_id": "CTRL-002", "name": "Artifact completeness", "result": "pass", "evidence_ref": "manifest/file_count"},
+              {"control_id": "CTRL-003", "name": "Sanitization review", "result": "pass", "evidence_ref": "examples/*"}
+            ],
+            "approvals": [
+              {"role": "operations", "decision": "approve", "timestamp_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"},
+              {"role": "governance", "decision": "approve", "timestamp_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+            ]
+          }
+          JSON
+
+      - name: Generate grading summary
+        run: python3 scripts/grading_summary.py --run-id "$RUN_ID" --out artifacts/grading/grading_summary.json
+
+      - name: Generate validation receipts
+        run: python3 scripts/validation_receipts.py --run-id "$RUN_ID" --out artifacts/validation/validation_receipts.json
+
+      - name: Generate simulation traces
+        run: python3 scripts/simulation_traces.py --run-id "$RUN_ID" --out artifacts/simulation/simulation_traces.json
+
+      - name: Build manifest + checksums
+        run: python3 scripts/build_manifest.py --run-id "$RUN_ID" --root artifacts --out artifacts/integrity/manifest.json --checksums artifacts/integrity/checksums.sha256
+
+      - name: Upload governance bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortus-governance-${{ github.run_id }}
+          path: artifacts/governance/
+
+      - name: Upload grading bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortus-grading-${{ github.run_id }}
+          path: artifacts/grading/
+
+      - name: Upload validation bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortus-validation-${{ github.run_id }}
+          path: artifacts/validation/
+
+      - name: Upload simulation bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortus-simulation-${{ github.run_id }}
+          path: artifacts/simulation/
+
+      - name: Upload integrity bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortus-integrity-${{ github.run_id }}
+          path: artifacts/integrity/

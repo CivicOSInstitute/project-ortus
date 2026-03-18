@@ -1,0 +1,87 @@
+{
+  "run_id": "local-verify-20260318",
+  "generated_at_utc": "2026-03-18T13:11:04+00:00",
+  "scenario_set": "sanitized-baseline-v1",
+  "traces": [
+    {
+      "trace_id": "trace-0001",
+      "scenario_id": "scenario-2",
+      "seed": 1001,
+      "outcome": "degraded",
+      "latency_ms": 362.27,
+      "resource_units": 2.869
+    },
+    {
+      "trace_id": "trace-0002",
+      "scenario_id": "scenario-3",
+      "seed": 1002,
+      "outcome": "success",
+      "latency_ms": 64.63,
+      "resource_units": 3.715
+    },
+    {
+      "trace_id": "trace-0003",
+      "scenario_id": "scenario-4",
+      "seed": 1003,
+      "outcome": "degraded",
+      "latency_ms": 238.15,
+      "resource_units": 5.958
+    },
+    {
+      "trace_id": "trace-0004",
+      "scenario_id": "scenario-5",
+      "seed": 1004,
+      "outcome": "success",
+      "latency_ms": 52.75,
+      "resource_units": 3.102
+    },
+    {
+      "trace_id": "trace-0005",
+      "scenario_id": "scenario-1",
+      "seed": 1005,
+      "outcome": "success",
+      "latency_ms": 121.83,
+      "resource_units": 3.806
+    },
+    {
+      "trace_id": "trace-0006",
+      "scenario_id": "scenario-2",
+      "seed": 1006,
+      "outcome": "success",
+      "latency_ms": 321.13,
+      "resource_units": 1.243
+    },
+    {
+      "trace_id": "trace-0007",
+      "scenario_id": "scenario-3",
+      "seed": 1007,
+      "outcome": "success",
+      "latency_ms": 254.41,
+      "resource_units": 3.998
+    },
+    {
+      "trace_id": "trace-0008",
+      "scenario_id": "scenario-4",
+      "seed": 1008,
+      "outcome": "success",
+      "latency_ms": 236.22,
+      "resource_units": 2.88
+    },
+    {
+      "trace_id": "trace-0009",
+      "scenario_id": "scenario-5",
+      "seed": 1009,
+      "outcome": "success",
+      "latency_ms": 55.84,
+      "resource_units": 5.651
+    },
+    {
+      "trace_id": "trace-0010",
+      "scenario_id": "scenario-1",
+      "seed": 1010,
+      "outcome": "degraded",
+      "latency_ms": 182.51,
+      "resource_units": 3.744
+    }
+  ]
+}

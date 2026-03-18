@@ -1,0 +1,28 @@
+{
+  "run_id": "local-verify-20260318",
+  "generated_at_utc": "2026-03-18T13:11:04+00:00",
+  "root": "artifacts",
+  "file_count": 4,
+  "files": [
+    {
+      "path": "governance/governance_packet.json",
+      "sha256": "c7d12d890cb360ebd5f3b97130380550d26b0644ae7275eaef1afd98dc79af80",
+      "bytes": 166
+    },
+    {
+      "path": "grading/grading_summary.json",
+      "sha256": "8a67f2a3ed3a1cb3302b724ff9239d870a27753d54eb29126461f40a3e9f9cc2",
+      "bytes": 819
+    },
+    {
+      "path": "simulation/simulation_traces.json",
+      "sha256": "a705db640a8405a63233399482433902f15df82970bba289da12bfdcdd547efd",
+      "bytes": 2010
+    },
+    {
+      "path": "validation/validation_receipts.json",
+      "sha256": "571a6504910bbb3cdffccc8400425cd97b5879b9ff9815149865652bb5d925a9",
+      "bytes": 1005
+    }
+  ]
+}

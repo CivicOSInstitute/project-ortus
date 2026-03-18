@@ -1,0 +1,47 @@
+{
+  "run_id": "sanitized-20260318",
+  "generated_at_utc": "2026-03-18T13:10:47+00:00",
+  "rubric_version": "2026.1",
+  "cohorts": [
+    {
+      "cohort_id": "alpha",
+      "count": 80,
+      "mean_score": 74.34,
+      "grade_distribution": {
+        "A": 24,
+        "B": 22,
+        "C": 18,
+        "D": 9,
+        "F": 7
+      }
+    },
+    {
+      "cohort_id": "beta",
+      "count": 87,
+      "mean_score": 77.78,
+      "grade_distribution": {
+        "A": 26,
+        "B": 24,
+        "C": 20,
+        "D": 10,
+        "F": 7
+      }
+    },
+    {
+      "cohort_id": "gamma",
+      "count": 54,
+      "mean_score": 74.93,
+      "grade_distribution": {
+        "A": 16,
+        "B": 15,
+        "C": 12,
+        "D": 6,
+        "F": 5
+      }
+    }
+  ],
+  "totals": {
+    "n": 221,
+    "overall_mean": 75.84
+  }
+}

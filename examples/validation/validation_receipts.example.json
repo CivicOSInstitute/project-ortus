@@ -1,0 +1,30 @@
+{
+  "run_id": "sanitized-20260318",
+  "generated_at_utc": "2026-03-18T13:10:47+00:00",
+  "receipts": [
+    {
+      "receipt_id": "vr-0001",
+      "asset": "governance/governance_packet.json",
+      "validator": "ortus-validator@2.3.0",
+      "result": "pass",
+      "checksum_sha256": "ec35ca19fc543e9d762133cf043ef00ed446cf83a6b0c003d4f278a7efa2c61a",
+      "notes": "Sanitized example receipt"
+    },
+    {
+      "receipt_id": "vr-0002",
+      "asset": "grading/grading_summary.json",
+      "validator": "ortus-validator@2.3.0",
+      "result": "pass",
+      "checksum_sha256": "277a7e04eac6b02f07a7997590305d2b9cecdc68a9cd6b72f2ca7cec95353177",
+      "notes": "Sanitized example receipt"
+    },
+    {
+      "receipt_id": "vr-0003",
+      "asset": "simulation/simulation_traces.json",
+      "validator": "ortus-validator@2.3.0",
+      "result": "pass",
+      "checksum_sha256": "e2feb9c9d4787833f8abdab69939c102b4930d68c2fe55ddb3cfd4b179f06192",
+      "notes": "Sanitized example receipt"
+    }
+  ]
+}

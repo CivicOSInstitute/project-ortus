@@ -1,0 +1,28 @@
+{
+  "run_id": "sanitized-20260318",
+  "generated_at_utc": "2026-03-18T13:10:47+00:00",
+  "root": "tmp_examples",
+  "file_count": 4,
+  "files": [
+    {
+      "path": "governance_packet.json",
+      "sha256": "a675f2b081392405a46fcf98a8d985e89d784ba7534c3685f865ccc987d39ba3",
+      "bytes": 728
+    },
+    {
+      "path": "grading_summary.json",
+      "sha256": "04d268a7a8cb6176a334cb8c056eec82c880c61e8ee04c58e33b6c35254673a9",
+      "bytes": 816
+    },
+    {
+      "path": "simulation_traces.json",
+      "sha256": "7209c926a8a87c5e54b14254442ad7da73af4f81bdb041176f657917e4042de0",
+      "bytes": 2007
+    },
+    {
+      "path": "validation_receipts.json",
+      "sha256": "33ab2705b19fafdbab7d4fdacb5317c6c62f0ec8119ead94ed232d5d56832049",
+      "bytes": 1002
+    }
+  ]
+}

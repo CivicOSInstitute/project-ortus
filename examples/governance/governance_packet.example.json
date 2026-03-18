@@ -1,0 +1,15 @@
+{
+  "packet_id": "gov-sanitized-20260318",
+  "run_id": "sanitized-20260318",
+  "generated_at_utc": "2026-03-18T13:05:00Z",
+  "status": "approved",
+  "controls": [
+    {"control_id": "CTRL-001", "name": "Schema compatibility", "result": "pass", "evidence_ref": "schemas/*.schema.json"},
+    {"control_id": "CTRL-002", "name": "Artifact completeness", "result": "pass", "evidence_ref": "integrity/manifest"},
+    {"control_id": "CTRL-003", "name": "Sanitization review", "result": "pass", "evidence_ref": "examples/*"}
+  ],
+  "approvals": [
+    {"role": "operations", "decision": "approve", "timestamp_utc": "2026-03-18T13:05:00Z"},
+    {"role": "governance", "decision": "approve", "timestamp_utc": "2026-03-18T13:06:00Z"}
+  ]
+}

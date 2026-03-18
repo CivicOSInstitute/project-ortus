@@ -1,0 +1,57 @@
+name: ortus-claude-lane
+
+on:
+  schedule:
+    # Weekdays 07:10 ET (11:10 UTC)
+    - cron: '10 11 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: "Lane to run (governance|grading|validation|simulation|all)"
+        required: false
+        default: "all"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ortus-claude-lane-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Requires a self-hosted runner with Claude Code CLI installed/authenticated
+    runs-on: [self-hosted, macOS]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Claude CLI
+        run: |
+          which claude
+          claude --version
+
+      - name: Select lane
+        id: lane
+        run: |
+          LANE="${{ github.event.inputs.lane }}"
+          if [ -z "$LANE" ]; then LANE="all"; fi
+          echo "lane=$LANE" >> $GITHUB_OUTPUT
+
+      - name: Run Claude lane
+        env:
+          ORTUS_LANE: ${{ steps.lane.outputs.lane }}
+        run: |
+          bash automation/run_claude_lane.sh "$ORTUS_LANE"
+
+      - name: Commit changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "automation(claude): scheduled ortus lane update"
+            git push
+          else
+            echo "No changes to commit"
+          fi

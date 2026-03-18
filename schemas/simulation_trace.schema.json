@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-ortus.example/schemas/simulation_trace.schema.json",
+  "title": "SimulationTrace",
+  "type": "object",
+  "required": ["run_id", "generated_at_utc", "scenario_set", "traces"],
+  "properties": {
+    "run_id": {"type": "string"},
+    "generated_at_utc": {"type": "string", "format": "date-time"},
+    "scenario_set": {"type": "string"},
+    "traces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["trace_id", "scenario_id", "seed", "outcome", "latency_ms"],
+        "properties": {
+          "trace_id": {"type": "string"},
+          "scenario_id": {"type": "string"},
+          "seed": {"type": "integer"},
+          "outcome": {"type": "string", "enum": ["success", "degraded", "failure"]},
+          "latency_ms": {"type": "number", "minimum": 0},
+          "resource_units": {"type": "number", "minimum": 0}
+        }
+      }
+    }
+  }
+}

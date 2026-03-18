@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://project-ortus.example/schemas/validation_receipts.schema.json",
+  "title": "ValidationReceipts",
+  "type": "object",
+  "required": ["run_id", "generated_at_utc", "receipts"],
+  "properties": {
+    "run_id": {"type": "string"},
+    "generated_at_utc": {"type": "string", "format": "date-time"},
+    "receipts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["receipt_id", "asset", "validator", "result", "checksum_sha256"],
+        "properties": {
+          "receipt_id": {"type": "string"},
+          "asset": {"type": "string"},
+          "validator": {"type": "string"},
+          "result": {"type": "string", "enum": ["pass", "fail"]},
+          "checksum_sha256": {"type": "string", "pattern": "^[A-Fa-f0-9]{64}$"},
+          "notes": {"type": "string"}
+        }
+      }
+    }
+  }
+}

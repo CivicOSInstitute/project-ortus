@@ -1,198 +1,167 @@
-# Project Ortus — Daily Artifact and Assurance Pipeline
+# Project Ortus
 
-Project Ortus is a controlled evidence-generation system designed for grant-grade traceability, governance oversight, and simulation reproducibility. It produces deterministic, schema-backed JSON artifacts across five evidence lanes, suitable for downstream compliance and auditing.
+[![CI](https://github.com/CivicOSInstitute/project-ortus/actions/workflows/ci.yml/badge.svg)](https://github.com/CivicOSInstitute/project-ortus/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+
+> **Deterministic governance infrastructure for civic institutions.**
+
+Project Ortus closes the gap between legal/policy intent and safe operational implementation by combining deterministic reasoning, structured governance, documentation discipline, change control, rollback readiness, and long-horizon institutional memory into one coherent open-source architecture.
+
+---
+
+## What is Ortus?
+
+At the center of the Ortus Core System is a **Deterministic Reasoning Kernel (DRK)** that acts as the gatekeeper for validation, traceability, readiness control, and governed deployment across government services and departments.
+
+### Core Components
+
+| Component | Purpose | Status |
+|-----------|---------|--------|
+| **DRK Engine** | Deterministic reasoning kernel | 🚧 In Development |
+| **Law-as-Code Compiler** | Translate legal/policy to computable rules | 🚧 In Development |
+| **Synthetic Citizen Layer** | Simulation and validation environment | 🚧 In Development |
+| **Governance Controls** | Promotion, readiness, and rollback management | 🚧 In Development |
+| **Service Integration** | Connect to CivicOS ecosystem modules | 📋 Planned |
+
+---
 
 ## Architecture
 
-The pipeline generates five artifact bundles on a daily cadence. Each bundle has a dedicated JSON Schema, a standalone generator script, and an isolated output directory.
-
-| Bundle | Purpose | Generator |
-|---|---|---|
-| **governance** | Policy snapshots, board controls, change decisions | Inline workflow template |
-| **grading** | Rubric outcomes and cohort trend summaries | `scripts/grading_summary.py` |
-| **validation** | Deterministic validation receipts for generated outputs | `scripts/validation_receipts.py` |
-| **simulation** | Simulation traces with reproducibility metadata | `scripts/simulation_traces.py` |
-| **integrity** | SHA-256 manifest and checksums spanning all bundles | `scripts/build_manifest.py` |
-
-### Architecture Diagram
-
-```mermaid
-flowchart TD
-    subgraph Triggers
-        CRON["Cron Schedule<br/>(daily 05:15 UTC)"]
-        MANUAL["Manual Dispatch"]
-    end
-
-    subgraph Generators ["Artifact Generators"]
-        GOV["Governance Packet<br/><i>governance_packet.schema.json</i>"]
-        GRD["Grading Summary<br/><i>grading_summary.py</i>"]
-        VAL["Validation Receipts<br/><i>validation_receipts.py</i>"]
-        SIM["Simulation Traces<br/><i>simulation_traces.py</i>"]
-    end
-
-    subgraph Integrity ["Integrity Sealing"]
-        MAN["build_manifest.py"]
-        CHK["manifest.json +<br/>checksums.sha256"]
-    end
-
-    subgraph Outputs ["artifacts/"]
-        O_GOV["governance/"]
-        O_GRD["grading/"]
-        O_VAL["validation/"]
-        O_SIM["simulation/"]
-        O_INT["integrity/"]
-    end
-
-    CRON --> GOV & GRD & VAL & SIM
-    MANUAL --> GOV & GRD & VAL & SIM
-
-    GOV --> O_GOV
-    GRD --> O_GRD
-    VAL --> O_VAL
-    SIM --> O_SIM
-
-    O_GOV & O_GRD & O_VAL & O_SIM --> MAN
-    MAN --> CHK --> O_INT
-
-    subgraph Schemas ["schemas/"]
-        S1["governance_packet.schema.json"]
-        S2["grading_summary.schema.json"]
-        S3["validation_receipts.schema.json"]
-        S4["simulation_trace.schema.json"]
-    end
-
-    S1 -.->|validates| O_GOV
-    S2 -.->|validates| O_GRD
-    S3 -.->|validates| O_VAL
-    S4 -.->|validates| O_SIM
+```
+Source Law / Policy / Procedure / Administrative Logic
+                     ↓
+     Format-Agnostic Intake and Normalization
+                     ↓
+             Law-as-Code Compiler
+                     ↓
+    Compiled Rule Database / Registry / Graph
+                     ↓
+           Synthetic Citizen Layer
+                     ↓
+             Ortus Core System
+                     ↓
+    Deterministic Reasoning Kernel (DRK)
+                     ↓
+Governance, Readiness, and Promotion Controls
+                     ↓
+         Service Integration Layer
+                     ↓
+         CivicOS Ecosystem Modules
+                     ↓
+  Government Services / Departments / Agencies
 ```
 
-### Design Principles
+---
 
-- **Separation of concerns:** each evidence lane has a dedicated schema and generator path.
-- **Deterministic metadata:** every bundle includes a run ID, UTC timestamp, and sanitized data labels. Generators use fixed random seeds for reproducibility.
-- **Integrity-first publication:** the manifest and checksums are produced last and cover all other generated files.
-- **Lane isolation:** individual lane failures do not block the rest of the pipeline.
+## Operating Principles
 
-## Repository Layout
+- **Determinism before discretion**
+- **Transparency as architecture, not decoration**
+- **Documentation before scale**
+- **Controlled deployment over improvisation**
+- **Rollback readiness before operational trust**
+- **Auditability over hand-waving**
+- **Institutional memory over founder dependency**
 
-```
-.
-├── .github/workflows/
-│   ├── ortus-daily-artifacts.yml   # Daily generation and upload
-│   └── ortus-claude-lane.yml       # AI-augmented lane runs (weekdays)
-├── schemas/                        # JSON Schema Draft 2020-12 definitions
-│   ├── governance_packet.schema.json
-│   ├── grading_summary.schema.json
-│   ├── simulation_trace.schema.json
-│   └── validation_receipts.schema.json
-├── scripts/                        # Python artifact generators
-│   ├── grading_summary.py
-│   ├── validation_receipts.py
-│   ├── simulation_traces.py
-│   └── build_manifest.py
-├── automation/                     # Claude Code lane orchestration
-│   ├── run_claude_lane.sh
-│   └── prompts/
-├── examples/                       # Sanitized reference outputs for reviewers
-├── artifacts/                      # Runtime output (created by pipeline)
-└── docs/
-    └── architecture-and-governance.md
-```
+---
 
 ## Quick Start
 
 ### Prerequisites
-
-- Python 3.11+ (standard library only — no third-party dependencies)
+- Python 3.10+
+- Docker (for local development)
 - Git
 
-### Setup
+### Installation
 
 ```bash
-git clone <repo-url> && cd project-ortus
+# Clone the repository
+git clone https://github.com/CivicOSInstitute/project-ortus.git
+cd project-ortus
 
-# Create output directories
-mkdir -p artifacts/{governance,grading,validation,simulation,integrity}
+# Install dependencies
+pip install -r requirements.txt
+
+# Run tests
+pytest tests/ -v
+
+# Start local development environment
+docker-compose up -d
 ```
 
-### Generate Artifacts Locally
+### Usage
 
-Run the generators in order. The integrity step must come last because it checksums the other outputs.
+```python
+from ortus.core import DRKEngine
 
-```bash
-# 1. Grading summary
-python3 scripts/grading_summary.py --out artifacts/grading/grading_summary.json
+# Initialize the Deterministic Reasoning Kernel
+drk = DRKEngine()
 
-# 2. Validation receipts
-python3 scripts/validation_receipts.py --out artifacts/validation/validation_receipts.json
-
-# 3. Simulation traces
-python3 scripts/simulation_traces.py --out artifacts/simulation/simulation_traces.json
-
-# 4. Integrity manifest and checksums (must run after all other generators)
-python3 scripts/build_manifest.py --root artifacts \
-  --out artifacts/integrity/manifest.json \
-  --checksums artifacts/integrity/checksums.sha256
+# Process a rule through the kernel
+result = drk.reason(
+    rule_id="eligibility_check_v1",
+    context={"income": 45000, "household_size": 3}
+)
 ```
 
-Each script accepts `--run-id <id>` to tag outputs with a custom run identifier (defaults to a generated ID).
+---
 
-### Verify Outputs
+## Documentation
 
-Compare your local artifacts against the reference examples:
+- **[White Paper](docs/Whitepaper.md)** — Full architecture and design principles
+- **[Governing Draft](docs/Governing_Draft.md)** — Governance framework and controls
+- **[14-Day Roadmap](docs/ORTUS_14_DAY_ROADMAP.md)** — Development timeline
+- **[Contributing](CONTRIBUTING.md)** — How to contribute
+- **[Security](SECURITY.md)** — Security policy and vulnerability reporting
 
-```bash
-# Check that generated files match expected schema structure
-diff <(python3 -m json.tool artifacts/grading/grading_summary.json) \
-     <(python3 -m json.tool examples/grading/grading_summary.json)
+---
 
-# Verify checksums
-cd artifacts && sha256sum -c integrity/checksums.sha256
-```
+## Project Status
 
-### Run the Full Pipeline End-to-End
+**Current Phase:** Core Architecture (Days 4-6 of 14-Day Roadmap)
 
-The governance packet is generated inline by the CI workflow. To simulate the complete pipeline locally, generate the governance artifact first, then run the four scripts above.
+Recent updates:
+- ✅ Foundation: Legal, docs, governance established
+- ✅ Architecture: System design and schemas defined
+- 🚧 DRK Engine: Deterministic reasoning kernel in development
+- 📋 Synthetic Citizen: Simulation layer planned
+- 📋 Governance Controls: Promotion and readiness controls planned
 
-## CI / GitHub Actions
+---
 
-### Daily Pipeline (`ortus-daily-artifacts.yml`)
+## Daily Development
 
-- **Schedule:** runs at 05:15 UTC daily and on manual dispatch.
-- **Runner:** `ubuntu-latest` with Python 3.11.
-- **Steps:** creates output directories → generates all five bundles sequentially → uploads each bundle as a separate GitHub Actions artifact.
-- Artifacts are immutable per run — no overwrites.
+This repository is under active development. Key artifacts are produced daily:
 
-### Claude Code Lane (`ortus-claude-lane.yml`)
+- **Governance artifacts** — Compliance and audit documentation
+- **Core modules** — DRK Engine, Compiler, Synthetic Citizen implementations
+- **Validation artifacts** — Test results, simulation traces, quality reports
+- **Integration artifacts** — API contracts, service integration specs
 
-- **Schedule:** weekdays at 11:10 UTC and on manual dispatch with lane selection (`governance`, `grading`, `validation`, `simulation`, or `all`).
-- **Runner:** self-hosted macOS with Claude Code CLI.
-- **Steps:** reads lane-specific prompts from `automation/prompts/` → executes via Claude CLI → auto-commits if artifacts change.
-- Uses a concurrency group to prevent simultaneous runs.
+See [automation/](automation/) for daily artifact generation workflows.
 
-## Governance Controls
-
-The pipeline validates three control points per run:
-
-| Control | Check |
-|---|---|
-| **CTRL-001** | Schema compatibility against JSON Schema Draft 2020-12 |
-| **CTRL-002** | Artifact completeness via manifest file inventory |
-| **CTRL-003** | Sanitization review — no PII in reference examples |
-
-Both operations and governance roles must approve before a run's status transitions to `approved`.
-
-## Compliance Notes
-
-- Example payloads are sanitized and contain no PII.
-- Schemas conform to JSON Schema Draft 2020-12.
-- All generated outputs include provenance fields (`run_id`, `generated_at_utc`) for external audit.
-- Checksum files use the `sha256sum`-compatible format for independent tamper detection.
+---
 
 ## Contributing
 
-1. Fork the repository and create a feature branch.
-2. Run the full local pipeline (see Quick Start) and verify outputs before opening a PR.
-3. Ensure any new artifact types include a corresponding JSON Schema in `schemas/` and a sanitized example in `examples/`.
-4. See `docs/architecture-and-governance.md` for detailed design rationale.
+We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+All contributors must adhere to our [Code of Conduct](CODE_OF_CONDUCT.md).
+
+---
+
+## License
+
+Project Ortus is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+
+---
+
+## Contact
+
+- **Project Lead:** CivicOS Institute
+- **Security Issues:** See [SECURITY.md](SECURITY.md)
+- **General Inquiries:** Open a GitHub Discussion
+
+---
+
+*Last updated: 2026-03-18*

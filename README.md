@@ -68,7 +68,7 @@ The build workflow follows a strict sequence: build, validate, verify, document,
 - `artifacts/` - declarations, readiness evidence, generated outputs
 - `automation/` - preflight and helper tooling
 - `scripts/` - operational smoke and health scripts
-- `ops/runtime/` - **API service launch profiles (systemd, Docker Compose, env contract)**
+- `ops/runtime/` - **API service launch profiles — Docker Compose is the canonical deploy target**
 
 ## Governance posture
 

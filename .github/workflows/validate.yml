@@ -18,7 +18,7 @@ jobs:
       - name: Install test deps
         run: |
           python -m pip install --upgrade pip
-          pip install pytest jsonschema
+          pip install pytest jsonschema pyyaml anyio
 
       - name: JSON sanity
         run: |

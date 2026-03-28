@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install Python deps only (no src yet)
 COPY src/requirements.txt /tmp/requirements.txt
-RUN pip install --prefix=/install --no-cache-dir -r /tmp/requirements.txt \
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
     2>/dev/null || true
 
 # ── Stage 2: runtime image ─────────────────────────────────────────────────
@@ -32,7 +32,7 @@ WORKDIR /app
 
 # Install runtime Python deps
 COPY src/requirements.txt /tmp/requirements.txt
-RUN pip install --prefix=/install --no-cache-dir -r /tmp/requirements.txt \
+RUN pip install --no-cache-dir -r /tmp/requirements.txt \
     2>/dev/null || true
 
 # Copy only the runtime surface — no test code, no synthetic citizens
@@ -41,8 +41,11 @@ COPY schemas/                  /app/schemas/
 COPY artifacts/e3_ledger/       /app/artifacts/e3_ledger/
 COPY artifacts/F4/              /app/artifacts/F4/
 
-# Set PYTHONPATH so 'src' package imports resolve
-ENV PYTHONPATH=/app
+# Ensure runtime files are readable by non-root service user
+RUN chmod -R a+rX /app/src /app/schemas /app/artifacts
+
+# Set PYTHONPATH so top-level modules under /app/src resolve
+ENV PYTHONPATH=/app/src
 
 # Drop privileges
 USER ortus

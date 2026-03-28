@@ -14,8 +14,6 @@
 # For local development with hot reload:
 #   docker compose -f ops/runtime/ortus-api.docker-compose.yml up api-dev
 
-version: "3.9"
-
 services:
 
   # ── Production: permissive variant ────────────────────────────────────
@@ -30,7 +28,7 @@ services:
     ports:
       - "127.0.0.1:8877:8877"
     env_file:
-      - ops/runtime/ortus-api.env
+      - ./ortus-api.env
     environment:
       ORTUS_STRICT_MODE: "0"
       ORTUS_HOST: "127.0.0.1"
@@ -72,7 +70,7 @@ services:
     ports:
       - "127.0.0.1:8878:8877"
     env_file:
-      - ops/runtime/ortus-api.env
+      - ./ortus-api.env
     environment:
       ORTUS_STRICT_MODE: "1"
       ORTUS_HOST: "127.0.0.1"
@@ -106,7 +104,7 @@ services:
     # Reload-enabled uvicorn for local iteration; NOT for production.
     command: python3 -m uvicorn src.api_server:app --reload --host 127.0.0.1 --port 8877
     env_file:
-      - ops/runtime/ortus-api.env
+      - ./ortus-api.env
     environment:
       ORTUS_STRICT_MODE: "0"
       ORTUS_HOST: "127.0.0.1"

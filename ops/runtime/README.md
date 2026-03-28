@@ -1,6 +1,10 @@
 # ops/runtime — ORTUS API Service Launch Profiles
 
-Provider-agnostic runtime deployment artifacts for the ORTUS API service.
+> **Canonical deploy target: Docker Compose.**  
+> All other launch profiles (systemd, direct uvicorn) are supported variants.  
+> New operators should start with Docker Compose; it provides the fastest path
+> to a running system with correct defaults, health checks, and resource
+> constraints already applied.
 
 ## Contents
 
@@ -11,22 +15,28 @@ Provider-agnostic runtime deployment artifacts for the ORTUS API service.
 | `ortus-api.env.example` | Full env var contract — copy to `ortus-api.env` and fill in |
 | `Dockerfile.api` | Multi-stage Docker image definition for `ortus-api` |
 
-## Quick Start
-
-### Docker Compose
+## Quick Start — Docker Compose (Canonical)
 
 ```bash
-# Permissive mode (default)
+# Build the image first
+docker compose -f ops/runtime/ortus-api.docker-compose.yml build
+
+# Permissive mode (default — recommended for first run and CI)
 docker compose -f ops/runtime/ortus-api.docker-compose.yml up api-permissive
 
-# Strict mode
+# Strict mode (production governance surface)
 docker compose -f ops/runtime/ortus-api.docker-compose.yml up api-strict
 
-# Dev (hot reload)
+# Dev (hot reload, not for production)
 docker compose -f ops/runtime/ortus-api.docker-compose.yml --profile dev up api-dev
 ```
 
-### systemd
+> **Why Docker Compose?** It is the canonical deploy target because it ships secure
+> defaults (read-only rootfs, no-new-privileges, tmpfs, resource limits, health
+> checks) as a single file with no host-side setup. systemd and direct uvicorn
+> profiles are supported variants for environments where Docker is not available.
+
+### systemd (supported variant)
 
 ```bash
 # Create the ortus user (run once)

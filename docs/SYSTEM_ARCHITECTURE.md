@@ -1,74 +1,95 @@
-# Ortus System Architecture Baseline (Days 1-3)
+# O.R.T.U.S System Architecture (Current State)
 
-## System Context
-Project Ortus orchestrates daily artifact production through a controlled pipeline: planning → generation → validation → commit.
+## 1. System context
+O.R.T.U.S is a deterministic governance reasoning platform with integrated accountability.
+It operates as a full stack, not a collection of disconnected modules.
 
-### Primary Actors
-- **Maintainer**: reviews and approves artifacts
-- **Contributor**: creates planned artifacts
-- **Automation Layer**: scaffolds artifacts and enforces commit hygiene
+Core outcome: same governed input/context should yield replayable verdicts, stable reason codes, and auditable evidence artifacts.
 
-## Component Boundaries
-1. **Planning Layer (`docs/`, `templates/`)**
-   - Defines day goals, artifact lists, and DoD requirements
-2. **Production Layer (`src/`, `artifacts/`)**
-   - Holds implementation code and generated deliverables
-3. **Contract Layer (`schemas/`)**
-   - Enforces data/interface shape for machine-readable assets
-4. **Quality Layer (`tests/`)**
-   - Validates schema conformance and module behavior
-5. **Automation Layer (`automation/`)**
-   - Deterministic artifact generation and commit wrapping
+## 2. Architecture layers
 
-## 5. PRAESIDIUM: ORTUS-Native Accountability Architecture
+### 2.1 Law-as-Code compiler layer
+- Source ingestion and normalization of legal/policy text
+- Rule extraction to executable artifacts
+- Provenance links from rule outputs to source clauses
 
-PRAESIDIUM is the ORTUS-native accountability architecture. It is not a layer on top of ORTUS — it is the self-observation property built into the ORTUS execution path itself. The trace it generates is the evidence chain. The audit ledger is the accountability mechanism.
+Primary references:
+- `src/legal_policy_normalizer.py`
+- `src/rule_compiler.py`
+- `src/compiler_to_drk_bridge.py`
 
-### Five Engines → DRK Stage Mapping
+### 2.2 Synthetic citizen layer
+- Deterministic citizen/scenario generation by seed
+- Behavior constraints bound to compiled rules
+- Reproducible evidence manifests and run summaries
 
-| PRAESIDIUM Engine | Full Name | DRK Stage | Accountability Function |
-|---|---|---|---|
-| **TRM** | Traceable Reasoning | Ingress / Trace (A2) | Captures the deterministic reasoning path from input to decision; every stage entry is immutably logged |
-| **EVE** | Evidence Verification | Evidence binding (A2 stage 2) | Binds verified evidence to the reasoning trace; artifact fingerprint anchored to trace digest |
-| **POE** | Policy Operationalization | Policy evaluation (A2 stage 4) | Maps governance rules to executable schema checks; codifies legal/policy intent as machine-verifiable contracts |
-| **CCE** | Compliance Checking | Gate (E4) | Validates the full decision against schema contract; reject/accept determined by deterministic rule evaluation |
-| **ALE** | Audit Logging | Ledger (E3/E5) | Produces the immutable, tamper-evident audit artifact; digest chain proves output has not been altered post-commit |
+Primary references:
+- `src/c2_scenario_generator.py`
+- `src/c3_behavior_adapter.py`
+- `src/c4_evidence_emitter.py`
 
-### Accountability Property
+### 2.3 DRK engine (neuro-symbolic deterministic kernel)
+- Staged deterministic pipeline
+- Explicit verdicts and reason-code taxonomy
+- Replay parity and fail-safe controls
 
-A governance system that produces deterministic decisions is useful.
-A governance system that produces deterministic decisions **and watches itself do it** — with evidence chains and cryptographic audit proof — is significantly harder to compromise.
+Primary references:
+- `src/drk_pipeline.py`
+- `src/drk_validator.py`
+- `src/audit_trace.py`
 
-The convergence is not a feature add. It is the removal of a false distinction: government watchdog accountability and deterministic governance reasoning are one capability when trace, evidence, and audit are unified in the same execution path.
+### 2.4 PRAESIDIUM accountability architecture
+PRAESIDIUM is ORTUS-native accountability mode (not an external add-on).
+It maps five accountability engines into DRK/gate/ledger execution.
 
-### Design Constraints
+| PRAESIDIUM Engine | DRK / System Stage | Function |
+|---|---|---|
+| TRM | Trace stages | Deterministic reasoning trace capture |
+| EVE | Evidence binding | Verifiable evidence linkage |
+| POE | Policy stage | Executable governance constraints |
+| CCE | E4 integration gate | Compliance boundary and pass/block decision |
+| ALE | E3 ledger/audit path | Immutable audit artifact + digest chain |
 
-- **Determinism**: Equivalent inputs → equivalent trace and verdict (no wall-clock, no side-effect-dependent branching)
-- **Tamper-evident trace**: SHA-256 digest chain; no stage can be retroactively altered without breaking the chain
-- **Self-observation**: ALE watches all stages; the audit is produced as a first-class output, not a side effect
-- **Fail-safe defaults**: Non-acceptance when required governance context is absent (`require_policy_context`, `require_evidence_refs`)
+Canonical reference:
+- `docs/PRAESIDIUM_ORTUS_VALUE_PROPOSITION.md`
 
-### Canonical References
+### 2.5 Boundary enforcement layer
+- **E4 Integration Gate**: deny-by-default decision boundary
+- **E3 Evidence Ledger**: immutable storage and replay lookup
+- Cross-artifact consistency checks ensure summary/trace/gate alignment
 
-- DRK pipeline implementation: `src/drk_pipeline.py`
-- Audit trace schema: `schemas/drk_verdict.schema.json`
-- Evidence ledger: `docs/E3_EVIDENCE_LEDGER.md`
-- Integration gate (CCE): `docs/E4_INTEGRATION_GATE.md`
-- Fail-safe controls: `docs/A2_DRK_STAGE_PIPELINE.md` (§A3)
+Primary references:
+- `src/e4_integration_gate.py`
+- `src/e3_ledger/`
+- `src/praesidium_contract.py`
+- `src/praesidium_cli/`
 
----
+## 3. Operational workflow
 
-## MVP Build
-The Stage 1 PRAESIDIUM accountability capability is fully declared and gate-verified. Three artifacts define its scope:
+1. Build/update code and schema contracts
+2. Execute deterministic and contract tests
+3. Run gate validations and smoke checks
+4. Emit readiness and audit artifacts
+5. Release only after green gate evidence
 
-- **Value proposition** — `docs/PRAESIDIUM_ORTUS_VALUE_PROPOSITION.md`: five-engine framing and convergence model  
-- **Operator runbook** — `docs/F3_OPERATOR_RUNBOOK.md`: review → replay → override procedures (lanes R1–R5)  
-- **Readiness declaration** — `artifacts/SEPTEMBER_MVP_READY.md`: gate results and phase completion summary
+### Required gate commands
+```bash
+PYTHONPATH=src pytest tests/ -q --tb=short
+PYTHONPATH=src python3 artifacts/F4/validate_declaration.py
+PYTHONPATH=src python3 automation/nsf_preflight.py --strict
+python3 scripts/p1_praesidium_smoke.py
+python3 scripts/check_platform.py
+```
 
-Runbook smoke tests validate the full guarded operator flow; full suite passing is verified by the readiness artifact.
+## 4. Non-functional requirements
+- Determinism: equivalent inputs produce equivalent outputs
+- Traceability: every decision includes reason codes + stage trace
+- Auditability: artifacts are digest-linked and replayable
+- Safety: fail-safe defaults on missing required governance context
+- Recoverability: operator runbooks support replay/override/recovery flows
 
-## Baseline Non-Functional Requirements
-- Traceability: every daily artifact maps to roadmap day
-- Reproducibility: artifact generation from templates is deterministic
-- Auditability: structured commit metadata by day/phase
-- Security hygiene: no secrets and explicit boundary validation
+## 5. Documentation map
+- `docs/PROJECT_CHARTER.md`
+- `docs/PRAESIDIUM_MVP_RUNBOOK.md`
+- `docs/F3_OPERATOR_RUNBOOK.md`
+- `artifacts/PRAESIDIUM_MVP_READY.md`

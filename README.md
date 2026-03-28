@@ -56,6 +56,7 @@ The build workflow follows a strict sequence: build, validate, verify, document,
 - Value proposition: `docs/PRAESIDIUM_ORTUS_VALUE_PROPOSITION.md`
 - MVP runbook: `docs/PRAESIDIUM_MVP_RUNBOOK.md`
 - Operator controls: `docs/F3_OPERATOR_RUNBOOK.md`
+- Go-live checklist: `docs/GO_LIVE_TODAY.md`
 - Readiness artifact: `artifacts/PRAESIDIUM_MVP_READY.md`
 - **Runtime deployment**: `ops/runtime/README.md` (systemd unit, Docker Compose, env var contract)
 

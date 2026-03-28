@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/api/diagnostic_run_request.schema.json",
+  "title": "Diagnostic Run — Request",
+  "version": "1.0.0",
+  "description": "Inbound payload for the DRK diagnostic run endpoint. All fields are optional for backward-safe API evolution — the server applies defaults for any absent field.",
+  "type": "object",
+  "properties": {
+    "providers": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "string",
+        "enum": ["openai", "anthropic", "minimax", "local", "mock"]
+      },
+      "description": "List of provider names to check. Null or absent means check all canonical providers."
+    },
+    "strict": {
+      "type": ["boolean", "null"],
+      "default": false,
+      "description": "When true, any BLOCKED provider sets allow_reasoning=False globally."
+    },
+    "latency_warn_ms": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 60000,
+      "description": "Warn latency threshold in ms. Defaults to 5000."
+    },
+    "latency_block_ms": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 60000,
+      "description": "Block latency threshold in ms. Defaults to 15000."
+    },
+    "error_rate_warn": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Warn error-rate threshold as fraction. Defaults to 0.05."
+    },
+    "error_rate_block": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Block error-rate threshold as fraction. Defaults to 0.20."
+    }
+  },
+  "additionalProperties": false
+}

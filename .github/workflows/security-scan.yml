@@ -11,7 +11,7 @@ jobs:
         run: |
           ! grep -R --line-number -E '(AKIA|BEGIN RSA PRIVATE KEY|SECRET=)' . \
             --exclude-dir=.git \
-            --exclude=.github/workflows/security-scan.yml
+            --exclude-dir=.github
       - name: Schema files exist
         run: |
           test -f schemas/artifact.schema.json

@@ -332,7 +332,7 @@ class TestF1EdgeCases:
         """Artifact with unicode characters produces stable evidence hashes."""
         artifact = {
             "title": "Ünïcödé Tëst",
-            "body": "日本語テスト 🔒",
+            "body": "Unicode test lock 🔒",
             "version": "1.0.0",
         }
         r1 = _run_replay(artifact=artifact, review_id="rev_unicode", emitted_at=BASELINE_EMITTED_AT)

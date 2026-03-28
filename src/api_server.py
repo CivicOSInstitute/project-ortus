@@ -1,189 +1,302 @@
 """
-ORTUS Core HTTP API Server
+api_server — ORTUS HTTP API Server.
 
-Lightweight, production-clean HTTP API using Python's built-in http.server.
-No heavy framework dependency.
+Exposes reasoning, review, and health endpoints with auth and governance gating.
+
+Auth layer:
+    ORTUS_API_KEY header → ApiAuthGate → AuthContext
+    Role scopes: operator (full) | reviewer (read + review)
+    Strict mode: reasoning endpoints require passing model diagnostic gate
 
 Endpoints
-─────────
-GET  /health              → service liveness
-POST /v1/diagnostics/run  → run diagnostic suite
-POST /v1/drk/review       → safe-path DRK artifact review
-POST /v1/praesidium/run   → safe-path Praesidium run wrapper
+-----------
+GET  /health                          — health check (no auth)
+GET  /gate/status                     — diagnostic gate status (no auth, info only)
+POST /reason                           — reasoning endpoint (operator, strict diagnostic gate)
+POST /review                           — review endpoint (operator | reviewer)
+GET  /scopes                           — return caller's auth scopes (any authenticated caller)
+GET  /gate/status/auth                — diagnostic gate with auth context (authenticated)
 
-JSON request/response contracts, deterministic error codes,
-deny-by-default for missing required fields.
+Run with:
+    PYTHONPATH=src uvicorn src.api_server:app --reload --port 8877
+
+Run tests:
+    PYTHONPATH=src pytest tests/test_api_server.py -v
 """
 
 from __future__ import annotations
 
-import json
-import logging
-import time
-import uuid
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from pathlib import Path
+import os
+import sys
 from typing import Any
 
-log = logging.getLogger(__name__)
+# ---------------------------------------------------------------------------
+# Optional FastAPI import (server only runs if FastAPI is available)
+# ---------------------------------------------------------------------------
 
-# ── Error codes (stable, deterministic) ────────────────────────────────────
-class Err:
-    OK                    = 0
-    INVALID_REQUEST       = 10
-    MISSING_FIELD         = 11
-    UNKNOWN_ENDPOINT      = 20
-    INTERNAL_ERROR        = 50
+try:
+    from fastapi import FastAPI, HTTPException, Request, Depends
+    from fastapi.responses import JSONResponse
+    _FASTAPI_AVAILABLE = True
+except ImportError:
+    _FASTAPI_AVAILABLE = False
+    FastAPI = None
+    HTTPException = None
 
-# ── Response helpers ────────────────────────────────────────────────────────
+# ---------------------------------------------------------------------------
+# Auth gate + models
+# ---------------------------------------------------------------------------
 
-def json_response(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
-    body = json.dumps(payload, indent=2).encode()
-    handler.send_response(status)
-    handler.send_header("Content-Type", "application/json")
-    handler.send_header("Content-Length", str(len(body)))
-    handler.end_headers()
-    handler.wfile.write(body)
+if _FASTAPI_AVAILABLE:
+    from api_auth_gate import (
+        ApiAuthGate,
+        AuthContext,
+        ApiAuthError,
+        ApiForbiddenError,
+        DiagnosticGateBlockedError,
+        Role,
+    )
 
-
-def error_resp(handler: BaseHTTPRequestHandler, code: int, message: str, status: int = 400) -> None:
-    json_response(handler, status, {"error": {"code": code, "message": message}})
-
-
-def ok_resp(handler: BaseHTTPRequestHandler, data: dict, status: int = 200) -> None:
-    json_response(handler, status, {"code": Err.OK, "data": data})
-
-
-# ── Request parsing ─────────────────────────────────────────────────────────
-
-def parse_json_body(handler: BaseHTTPRequestHandler) -> dict | None:
-    clen = handler.headers.get("Content-Length")
-    if clen is None:
-        return None
-    try:
-        length = int(clen)
-        body = handler.rfile.read(length)
-        return json.loads(body.decode())
-    except (ValueError, json.JSONDecodeError):
-        return None
+    from model_diagnostic_gate import (
+        run_diagnostic_gate,
+        format_gate_status_line,
+        DiagnosticGateResult,
+    )
 
 
-def require_fields(data: dict, fields: list[str]) -> tuple[bool, str | None]:
-    """Deny-by-default: return (False, field_name) for first missing field."""
-    for f in fields:
-        if f not in data:
-            return False, f
-    return True, None
+# ---------------------------------------------------------------------------
+# App factory (guards against missing FastAPI)
+# ---------------------------------------------------------------------------
+
+def _fail_fastapi() -> None:
+    print("ERROR: FastAPI is required to run the API server.", file=sys.stderr)
+    print("Install it with: pip install fastapi uvicorn", file=sys.stderr)
+    sys.exit(1)
 
 
-# ── Endpoint handlers ───────────────────────────────────────────────────────
+def create_app(strict: bool | None = None) -> FastAPI:
+    """
+    Build and return the ORTUS FastAPI application.
 
-def handle_health(handler: BaseHTTPRequestHandler) -> None:
-    ok_resp(handler, {
-        "status": "ok",
-        "service": "ortus-api",
-        "timestamp": time.time(),
-    })
+    Parameters
+    ----------
+    strict : bool | None
+        Override strict mode. None reads from ORTUS_STRICT_MODE env var.
+    """
+    if not _FASTAPI_AVAILABLE:
+        _fail_fastapi()
+
+    strict_mode = strict
+    if strict_mode is None:
+        strict_mode = os.environ.get("ORTUS_STRICT_MODE", "0") == "1"
+
+    # ── Gate ──────────────────────────────────────────────────────────────
+    gate = ApiAuthGate(strict=strict_mode)
+
+    # ── App ────────────────────────────────────────────────────────────────
+    app = FastAPI(
+        title="ORTUS API",
+        version="1.0.0",
+        description="ORTUS reasoning and review API with auth governance",
+    )
+
+    # ── State ─────────────────────────────────────────────────────────────
+    app.state.gate = gate
+    app.state.strict = strict_mode
+
+    # ── Exception handlers ─────────────────────────────────────────────────
+
+    @app.exception_handler(ApiAuthError)
+    async def api_auth_error_handler(request: Request, exc: ApiAuthError):
+        return JSONResponse(
+            status_code=401,
+            content={"error": "unauthorized", "detail": str(exc)},
+        )
+
+    @app.exception_handler(ApiForbiddenError)
+    async def api_forbidden_error_handler(request: Request, exc: ApiForbiddenError):
+        return JSONResponse(
+            status_code=403,
+            content={"error": "forbidden", "detail": str(exc)},
+        )
+
+    @app.exception_handler(DiagnosticGateBlockedError)
+    async def gate_blocked_handler(request: Request, exc: DiagnosticGateBlockedError):
+        return JSONResponse(
+            status_code=403,
+            content={"error": "diagnostic_gate_blocked", "detail": str(exc)},
+        )
+
+    # ── Auth dependencies (must be top-level functions so FastAPI can inspect them) ──
+
+    # Plain function — FastAPI resolves Request from the route signature.
+    def get_ctx(required_role: str | None, require_gate: bool) -> AuthContext:
+        # FastAPI injects Request here via Depends() at the route level
+        def _ctx(request: Request) -> AuthContext:
+            api_key = request.headers.get("ORTUS_API_KEY")
+            ctx = gate.authenticate(api_key)
+            if required_role is not None:
+                gate.require_role(ctx, required_role)
+            if require_gate:
+                gate.require_diagnostic_gate(ctx)
+            return ctx
+        return _ctx
+
+    def ctx_operator(request: Request) -> AuthContext:
+        """Auth dependency: operator role + diagnostic gate."""
+        api_key = request.headers.get("ORTUS_API_KEY")
+        ctx = gate.authenticate(api_key)
+        gate.require_role(ctx, "operator")
+        gate.require_diagnostic_gate(ctx)
+        return ctx
+
+    def ctx_reviewer(request: Request) -> AuthContext:
+        """Auth dependency: reviewer or operator role + diagnostic gate."""
+        api_key = request.headers.get("ORTUS_API_KEY")
+        ctx = gate.authenticate(api_key)
+        gate.require_role(ctx, "reviewer")
+        gate.require_diagnostic_gate(ctx)
+        return ctx
+
+    def ctx_any(request: Request) -> AuthContext:
+        """Auth dependency: any valid key, no role restriction, no gate."""
+        api_key = request.headers.get("ORTUS_API_KEY")
+        return gate.authenticate(api_key)
+
+    # ── Endpoints ──────────────────────────────────────────────────────────
+
+    @app.get("/health")
+    async def health():
+        """Health check — no auth required."""
+        return {
+            "status": "ok",
+            "service": "ortus-api",
+            "strict": strict_mode,
+        }
+
+    @app.get("/gate/status")
+    async def gate_status():
+        """
+        Public diagnostic gate status — no auth required.
+        Does not block; returns the current gate snapshot.
+        """
+        result = run_diagnostic_gate(providers=["mock", "local"])
+        return {
+            "overall_status": result.overall_status.value,
+            "allow_reasoning": result.allow_reasoning,
+            "strict_blocked": result.strict_blocked,
+            "summary": result.summary,
+        }
+
+    @app.get("/gate/status/auth")
+    async def gate_status_auth(
+        request: Request,
+        ctx: AuthContext = Depends(ctx_any),
+    ):
+        """
+        Diagnostic gate status with authenticated caller context.
+        Requires valid ORTUS_API_KEY. Returns gate status from caller's
+        strict-mode perspective.
+        """
+        result = gate._run_diagnostic_gate()
+
+        blocked = False
+        if ctx.strict and (
+            not result.allow_reasoning or result.overall_status.value == "BLOCKED"
+        ):
+            blocked = True
+
+        return {
+            "caller_role": ctx.role.value,
+            "caller_strict": ctx.strict,
+            "overall_status": result.overall_status.value,
+            "allow_reasoning": result.allow_reasoning,
+            "strict_blocked": result.strict_blocked,
+            "blocked_for_caller": blocked,
+            "summary": result.summary,
+        }
+
+    @app.post("/reason")
+    async def reason(
+        request: Request,
+        ctx: AuthContext = Depends(ctx_operator),
+    ):
+        """
+        Reasoning endpoint — operator role + passing diagnostic gate required.
+
+        Request body: arbitrary JSON payload forwarded to the reasoning model.
+        """
+        body = await request.json()
+        return {
+            "endpoint": "reason",
+            "status": "ok",
+            "authenticated_as": ctx.role.value,
+            "diagnostic_gate_passed": ctx.diagnostic_gate_passed,
+            "received_payload_keys": list(body.keys()) if body else [],
+        }
+
+    @app.post("/review")
+    async def review(
+        request: Request,
+        ctx: AuthContext = Depends(ctx_reviewer),
+    ):
+        """
+        Review endpoint — reviewer or operator role + diagnostic gate required.
+
+        Request body: artifact dict + optional policy_context.
+        """
+        body = await request.json()
+        artifact = body.get("artifact", {})
+        policy_context = body.get("policy_context")
+
+        return {
+            "endpoint": "review",
+            "status": "ok",
+            "authenticated_as": ctx.role.value,
+            "diagnostic_gate_passed": ctx.diagnostic_gate_passed,
+            "artifact_keys": list(artifact.keys()) if artifact else [],
+            "policy_context_supplied": policy_context is not None,
+        }
+
+    @app.get("/scopes")
+    async def scopes(
+        ctx: AuthContext = Depends(ctx_any),
+    ):
+        """Return caller's auth scopes — any authenticated caller."""
+        return {
+            "role": ctx.role.value,
+            "scopes": ctx.scopes,
+            "is_operator": ctx.is_operator,
+            "is_reviewer": ctx.is_reviewer,
+            "strict": ctx.strict,
+        }
+
+    @app.get("/")
+    async def root():
+        return {
+            "service": "ortus-api",
+            "version": "1.0.0",
+            "docs": "/docs",
+        }
+
+    return app
 
 
-def handle_diagnostics_run(handler: BaseHTTPRequestHandler, body: dict | None) -> None:
-    if body is None:
-        return error_resp(handler, Err.INVALID_REQUEST, "JSON body required")
-    ok, missing = require_fields(body, ["suite"])
-    if not ok:
-        return error_resp(handler, Err.MISSING_FIELD, f"required field missing: {missing}")
-    suite = body["suite"]
-    # stubs — wire to real diagnostic subsystem here
-    ok_resp(handler, {
-        "run_id": str(uuid.uuid4()),
-        "suite": suite,
-        "status": "complete",
-        "timestamp": time.time(),
-    })
+# ---------------------------------------------------------------------------
+# App instance (uvicorn src.api_server:app loads this)
+# ---------------------------------------------------------------------------
 
+if _FASTAPI_AVAILABLE:
+    # Default: read strict from env
+    _app: FastAPI | None = None
 
-def handle_drk_review(handler: BaseHTTPRequestHandler, body: dict | None) -> None:
-    """Safe-path DRK artifact review."""
-    if body is None:
-        return error_resp(handler, Err.INVALID_REQUEST, "JSON body required")
-    ok, missing = require_fields(body, ["artifact"])
-    if not ok:
-        return error_resp(handler, Err.MISSING_FIELD, f"required field missing: {missing}")
-    artifact = body["artifact"]
-    # stub — wire to real drk_pipeline / reviewer here
-    ok_resp(handler, {
-        "review_id": str(uuid.uuid4()),
-        "verdict": "accept",
-        "artifact": artifact,
-        "timestamp": time.time(),
-    })
+    def get_app() -> FastAPI:
+        global _app
+        if _app is None:
+            _app = create_app()
+        return _app
 
-
-def handle_praesidium_run(handler: BaseHTTPRequestHandler, body: dict | None) -> None:
-    """Safe-path wrapper for Praesidium runs."""
-    if body is None:
-        return error_resp(handler, Err.INVALID_REQUEST, "JSON body required")
-    ok, missing = require_fields(body, ["scenario"])
-    if not ok:
-        return error_resp(handler, Err.MISSING_FIELD, f"required field missing: {missing}")
-    scenario = body["scenario"]
-    # stub — wire to real praesidium_cli / stress_harness here
-    ok_resp(handler, {
-        "run_id": str(uuid.uuid4()),
-        "scenario": scenario,
-        "status": "complete",
-        "timestamp": time.time(),
-    })
-
-
-# ── Router ──────────────────────────────────────────────────────────────────
-
-ROUTES = {
-    ("GET",  "/health"):            handle_health,
-    ("POST", "/v1/diagnostics/run"): handle_diagnostics_run,
-    ("POST", "/v1/drk/review"):       handle_drk_review,
-    ("POST", "/v1/praesidium/run"):   handle_praesidium_run,
-}
-
-
-class OrtusApiHandler(BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
-
-    def log_message(self, fmt: str, *args: Any) -> None:
-        log.info("%s %s %s", self.command, self.path, args[0] if args else "")
-
-    def do_GET(self) -> None:
-        if (self.command, self.path) in ROUTES:
-            ROUTES[(self.command, self.path)](self)
-        else:
-            error_resp(self, Err.UNKNOWN_ENDPOINT, f"no endpoint: {self.path}", 404)
-
-    def do_POST(self) -> None:
-        body = None
-        clen = self.headers.get("Content-Length")
-        if clen is not None:
-            try:
-                body = parse_json_body(self)
-            except Exception:
-                return error_resp(self, Err.INVALID_REQUEST, "malformed JSON body")
-        if (self.command, self.path) in ROUTES:
-            try:
-                ROUTES[(self.command, self.path)](self, body)
-            except Exception as exc:
-                log.exception("handler error")
-                error_resp(self, Err.INTERNAL_ERROR, str(exc), 500)
-        else:
-            error_resp(self, Err.UNKNOWN_ENDPOINT, f"no endpoint: {self.path}", 404)
-
-
-# ── Server bootstrap ────────────────────────────────────────────────────────
-
-def make_server(host: str = "0.0.0.0", port: int = 8080) -> HTTPServer:
-    return HTTPServer((host, port), OrtusApiHandler)
-
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    srv = make_server()
-    log.info("ORTUS API server listening on %s:%s", *srv.server_address)
-    srv.serve_forever()
+    # Create default app instance
+    app = create_app()
+else:
+    app = None

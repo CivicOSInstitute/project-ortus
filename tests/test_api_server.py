@@ -1,235 +1,364 @@
-"""Unit tests for api_server routing and response shapes."""
+"""
+Tests for api_server.
 
-import json
-import sys
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+Run with:
+    PYTHONPATH=src pytest tests/test_api_server.py -v
+"""
+
+from __future__ import annotations
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+# ---------------------------------------------------------------------------
+# FastAPI required
+# ---------------------------------------------------------------------------
 
-from api_server import (
-    Err,
-    OrtusApiHandler,
-    ROUTES,
-    error_resp,
-    ok_resp,
-    parse_json_body,
-    require_fields,
-)
-
-
-# ── helpers ────────────────────────────────────────────────────────────────
-
-class FakeSocket:
-    def __init__(self):
-        self.data = b""
-
-    def send(self, data: bytes) -> int:
-        self.data += data
-        return len(data)
+try:
+    from fastapi.testclient import TestClient
+    from src.api_server import create_app
+    _HAS_FASTAPI = True
+except ImportError:
+    _HAS_FASTAPI = False
+    pytestmark = pytest.mark.skip(reason="FastAPI not installed")
 
 
-class FakeHandler(OrtusApiHandler):
-    """RequestHandler wired to in-memory buffers for unit testing."""
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
 
-    def __init__(self, method: str, path: str, body: bytes | None = None):
-        self.command = method
-        self.path = path
-        self._body = body or b""
-        self._sent_status = None
-        self._sent_headers = {}
-        self._out = b""
-
-        # mock the socket
-        self.connection = FakeSocket()
-        self.rfile = MagicMock()
-        self.rfile.read = MagicMock(return_value=self._body)
-        self.wfile = MagicMock()
-        self.wfile.write = lambda d: setattr(self, "_out", self._out + d)
-        self.wfile.flush = lambda: None
-
-        # capture send_response / send_header
-        self._header_lines = []
-
-    def send_response(self, code: int) -> None:
-        self._sent_status = code
-
-    def send_header(self, key: str, val: str | int) -> None:
-        self._headers_sent = getattr(self, "_headers_sent", {})
-        self._headers_sent[key] = val
-
-    def end_headers(self) -> None:
-        pass
-
-    @property
-    def headers(self):
-        h = MagicMock()
-        if self._body:
-            h.get = lambda k: str(len(self._body)) if k == "Content-Length" else None
-        else:
-            h.get = lambda k: None
-        return h
-
-    def parse_json_body(self):
-        return parse_json_body(self)
-
-    def reply(self) -> None:
-        """Route and call the appropriate handler method."""
-        method = self.command.upper()
-        handler = ROUTES.get((method, self.path))
-        if handler is None:
-            error_resp(self, Err.UNKNOWN_ENDPOINT, f"no endpoint: {self.path}", 404)
-        else:
-            body = self.parse_json_body()
-            if method == "GET":
-                handler(self)
-            else:
-                handler(self, body)
+_OPERATOR_KEY = "ortus-operator-key-001"
+_REVIEWER_KEY = "ortus-reviewer-key-001"
+_INVALID_KEY = "invalid-key-99999"
 
 
-def parse_response(handler: FakeHandler) -> dict:
-    """Decode the JSON written to wfile."""
-    raw = handler._out
-    # strip headers (Content-Type / Content-Length lines + blank line)
-    parts = raw.split(b"\r\n\r\n", 1)
-    if len(parts) == 2:
-        body_bytes = parts[1]
-    else:
-        body_bytes = raw
-    return json.loads(body_bytes.decode())
+class MockDiagnosticGateResult:
+    def __init__(
+        self,
+        allow_reasoning: bool = True,
+        overall_status: str = "READY",
+        summary: str = "mock=READY",
+        strict_blocked: bool = False,
+    ):
+        self.allow_reasoning = allow_reasoning
+        self.overall_status = type("S", (), {"value": overall_status})()
+        self.summary = summary
+        self.strict_blocked = strict_blocked
 
 
-# ── require_fields tests ───────────────────────────────────────────────────
+# ---------------------------------------------------------------------------
+# App fixture
+# ---------------------------------------------------------------------------
 
-class TestRequireFields:
-    def test_all_present(self):
-        ok, missing = require_fields({"a": 1, "b": 2}, ["a", "b"])
-        assert ok is True
-        assert missing is None
-
-    def test_missing_one(self):
-        ok, missing = require_fields({"a": 1}, ["a", "b"])
-        assert ok is False
-        assert missing == "b"
-
-    def test_missing_multiple_reports_first(self):
-        ok, missing = require_fields({}, ["a", "b", "c"])
-        assert ok is False
-        assert missing == "a"
-
-
-# ── parse_json_body tests ──────────────────────────────────────────────────
-
-class TestParseJsonBody:
-    def test_valid_json(self):
-        h = FakeHandler("POST", "/v1/diagnostics/run", b'{"suite":"smoke"}')
-        result = h.parse_json_body()
-        assert result == {"suite": "smoke"}
-
-    def test_malformed_json(self):
-        h = FakeHandler("POST", "/v1/diagnostics/run", b"not json")
-        result = h.parse_json_body()
-        assert result is None
-
-    def test_empty_body(self):
-        h = FakeHandler("POST", "/v1/diagnostics/run", b"")
-        result = h.parse_json_body()
-        assert result is None
+@pytest.fixture
+def app_blocking():
+    """App with strict=True and a blocked diagnostic gate."""
+    app = create_app(strict=True)
+    # Override the gate on the app state
+    from src.api_auth_gate import ApiAuthGate
+    app.state.gate._diagnostic_gate_fn = lambda: MockDiagnosticGateResult(
+        allow_reasoning=False,
+        overall_status="BLOCKED",
+        summary="mock=BLOCKED",
+    )
+    return app
 
 
-# ── routing tests ───────────────────────────────────────────────────────────
-
-class TestRouting:
-    @pytest.mark.parametrize("method,path,body,expected_status", [
-        ("GET",  "/health",              None,              200),
-        ("POST", "/v1/diagnostics/run",  b'{"suite":"x"}',  200),
-        ("POST", "/v1/drk/review",       b'{"artifact":{}}', 200),
-        ("POST", "/v1/praesidium/run",   b'{"scenario":"x"}', 200),
-        ("GET",  "/v1/diagnostics/run",  None,              404),
-        ("POST", "/health",              b"{}",             404),
-        ("POST", "/v1/unknown",          b"{}",             404),
-        ("GET",  "/v1/unknown",          None,              404),
-    ])
-    def test_route_status_codes(self, method, path, body, expected_status):
-        h = FakeHandler(method, path, body if body else b"")
-        h.reply()
-        assert h._sent_status == expected_status
-
-    def test_health_response_shape(self):
-        h = FakeHandler("GET", "/health")
-        h.reply()
-        body = parse_response(h)
-        assert body["code"] == Err.OK
-        assert body["data"]["status"] == "ok"
-        assert body["data"]["service"] == "ortus-api"
-        assert "timestamp" in body["data"]
-
-    def test_diagnostics_run_ok(self):
-        h = FakeHandler("POST", "/v1/diagnostics/run", b'{"suite":"smoke"}')
-        h.reply()
-        body = parse_response(h)
-        assert body["code"] == Err.OK
-        assert body["data"]["suite"] == "smoke"
-        assert "run_id" in body["data"]
-        assert body["data"]["status"] == "complete"
-
-    def test_diagnostics_run_missing_suite(self):
-        h = FakeHandler("POST", "/v1/diagnostics/run", b"{}")
-        h.reply()
-        body = parse_response(h)
-        assert body["error"]["code"] == Err.MISSING_FIELD
-        assert "suite" in body["error"]["message"]
-
-    def test_diagnostics_run_no_body(self):
-        h = FakeHandler("POST", "/v1/diagnostics/run", b"")
-        h.reply()
-        body = parse_response(h)
-        assert body["error"]["code"] == Err.INVALID_REQUEST
-
-    def test_drk_review_ok(self):
-        h = FakeHandler("POST", "/v1/drk/review", b'{"artifact":{"day":1,"name":"t"}}')
-        h.reply()
-        body = parse_response(h)
-        assert body["code"] == Err.OK
-        assert body["data"]["verdict"] == "accept"
-        assert "review_id" in body["data"]
-
-    def test_drk_review_missing_artifact(self):
-        h = FakeHandler("POST", "/v1/drk/review", b"{}")
-        h.reply()
-        body = parse_response(h)
-        assert body["error"]["code"] == Err.MISSING_FIELD
-
-    def test_praesidium_run_ok(self):
-        h = FakeHandler("POST", "/v1/praesidium/run", b'{"scenario":"k13-basic"}')
-        h.reply()
-        body = parse_response(h)
-        assert body["code"] == Err.OK
-        assert body["data"]["scenario"] == "k13-basic"
-        assert "run_id" in body["data"]
-
-    def test_praesidium_run_missing_scenario(self):
-        h = FakeHandler("POST", "/v1/praesidium/run", b"{}")
-        h.reply()
-        body = parse_response(h)
-        assert body["error"]["code"] == Err.MISSING_FIELD
+@pytest.fixture
+def app_pass():
+    """App with strict=True but a passing diagnostic gate."""
+    app = create_app(strict=True)
+    app.state.gate._diagnostic_gate_fn = lambda: MockDiagnosticGateResult(
+        allow_reasoning=True,
+        overall_status="READY",
+        summary="mock=READY",
+    )
+    return app
 
 
-# ── error_resp / ok_resp tests ─────────────────────────────────────────────
+@pytest.fixture
+def app_nonstrict():
+    """App with strict=False (non-strict, advisory gate)."""
+    app = create_app(strict=False)
+    app.state.gate._diagnostic_gate_fn = lambda: MockDiagnosticGateResult(
+        allow_reasoning=False,
+        overall_status="BLOCKED",
+        summary="mock=BLOCKED",
+    )
+    return app
 
-class TestResponseHelpers:
-    def test_ok_resp_shape(self):
-        h = FakeHandler("GET", "/health")
-        ok_resp(h, {"foo": "bar"})
-        body = parse_response(h)
-        assert body["code"] == Err.OK
-        assert body["data"] == {"foo": "bar"}
 
-    def test_error_resp_shape(self):
-        h = FakeHandler("POST", "/v1/unknown", b"")
-        error_resp(h, Err.UNKNOWN_ENDPOINT, "nope", 404)
-        body = parse_response(h)
-        assert body["error"]["code"] == Err.UNKNOWN_ENDPOINT
-        assert body["error"]["message"] == "nope"
+def _headers(api_key: str) -> dict:
+    return {"ORTUS_API_KEY": api_key}
+
+
+# ---------------------------------------------------------------------------
+# Health endpoint
+# ---------------------------------------------------------------------------
+
+class TestHealthEndpoint:
+    def test_health_no_auth(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/health")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "ok"
+        assert data["service"] == "ortus-api"
+
+    def test_health_strict_flag(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/health")
+        assert resp.json()["strict"] is True
+
+
+# ---------------------------------------------------------------------------
+# Gate status endpoint (no auth)
+# ---------------------------------------------------------------------------
+
+class TestGateStatusEndpoint:
+    def test_gate_status_no_auth(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/gate/status")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "overall_status" in data
+        assert "allow_reasoning" in data
+        assert "summary" in data
+
+    def test_gate_status_contains_strict_blocked(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/gate/status")
+        assert "strict_blocked" in resp.json()
+
+
+# ---------------------------------------------------------------------------
+# Gate status auth endpoint
+# ---------------------------------------------------------------------------
+
+class TestGateStatusAuthEndpoint:
+    def test_gate_status_auth_requires_auth(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/gate/status/auth")
+        assert resp.status_code == 401
+        assert resp.json()["error"] == "unauthorized"
+
+    def test_gate_status_auth_operator_passes(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/gate/status/auth", headers=_headers(_OPERATOR_KEY))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["caller_role"] == "operator"
+        assert data["caller_strict"] is True
+
+    def test_gate_status_auth_reviewer_passes(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/gate/status/auth", headers=_headers(_REVIEWER_KEY))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["caller_role"] == "reviewer"
+
+    def test_gate_status_auth_invalid_key(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/gate/status/auth", headers=_headers(_INVALID_KEY))
+        assert resp.status_code == 401
+
+    def test_gate_status_auth_blocked_for_caller_when_strict(self, app_blocking):
+        """
+        When strict=True and gate is blocked, /gate/status/auth returns 200
+        with blocked_for_caller=True (status probe, not enforcement).
+        The enforcement happens at /reason and /review, not here.
+        """
+        client = TestClient(app_blocking, raise_server_exceptions=False)
+        resp = client.get("/gate/status/auth", headers=_headers(_OPERATOR_KEY))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["caller_strict"] is True
+        assert data["blocked_for_caller"] is True
+        assert data["overall_status"] == "BLOCKED"
+
+
+# ---------------------------------------------------------------------------
+# Scopes endpoint
+# ---------------------------------------------------------------------------
+
+class TestScopesEndpoint:
+    def test_scopes_requires_auth(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/scopes")
+        assert resp.status_code == 401
+
+    def test_scopes_operator(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/scopes", headers=_headers(_OPERATOR_KEY))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["role"] == "operator"
+        assert "reason" in data["scopes"]
+        assert "admin" in data["scopes"]
+        assert data["is_operator"] is True
+        assert data["is_reviewer"] is False
+
+    def test_scopes_reviewer(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/scopes", headers=_headers(_REVIEWER_KEY))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["role"] == "reviewer"
+        assert "review" in data["scopes"]
+        assert "reason" not in data["scopes"]
+        assert data["is_reviewer"] is True
+
+
+# ---------------------------------------------------------------------------
+# /reason endpoint
+# ---------------------------------------------------------------------------
+
+class TestReasonEndpoint:
+    def test_reason_requires_auth(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post("/reason", json={})
+        assert resp.status_code == 401
+
+    def test_reason_requires_operator(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/reason",
+            headers=_headers(_REVIEWER_KEY),
+            json={"prompt": "hello"},
+        )
+        assert resp.status_code == 403
+        assert resp.json()["error"] == "forbidden"
+
+    def test_reason_operator_blocked_by_gate(self, app_blocking):
+        """Strict mode + blocked gate = 403 on /reason."""
+        client = TestClient(app_blocking, raise_server_exceptions=False)
+        resp = client.post(
+            "/reason",
+            headers=_headers(_OPERATOR_KEY),
+            json={"prompt": "hello"},
+        )
+        assert resp.status_code == 403
+        assert resp.json()["error"] == "diagnostic_gate_blocked"
+
+    def test_reason_operator_allowed(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/reason",
+            headers=_headers(_OPERATOR_KEY),
+            json={"prompt": "test"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["endpoint"] == "reason"
+        assert data["authenticated_as"] == "operator"
+        assert data["diagnostic_gate_passed"] is True
+
+    def test_reason_operator_nonstrict_with_blocked_gate(self, app_nonstrict):
+        """Non-strict: blocked gate still allows /reason."""
+        client = TestClient(app_nonstrict, raise_server_exceptions=False)
+        resp = client.post(
+            "/reason",
+            headers=_headers(_OPERATOR_KEY),
+            json={"prompt": "test"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["endpoint"] == "reason"
+
+    def test_reason_invalid_key(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/reason",
+            headers=_headers(_INVALID_KEY),
+            json={},
+        )
+        assert resp.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# /review endpoint
+# ---------------------------------------------------------------------------
+
+class TestReviewEndpoint:
+    def test_review_requires_auth(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post("/review", json={})
+        assert resp.status_code == 401
+
+    def test_review_operator_allowed(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/review",
+            headers=_headers(_OPERATOR_KEY),
+            json={"artifact": {"data": "test"}},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["endpoint"] == "review"
+        assert data["authenticated_as"] == "operator"
+        assert data["diagnostic_gate_passed"] is True
+
+    def test_review_reviewer_allowed(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/review",
+            headers=_headers(_REVIEWER_KEY),
+            json={"artifact": {"data": "test"}},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["authenticated_as"] == "reviewer"
+
+    def test_review_reviewer_blocked_by_gate_strict(self, app_blocking):
+        client = TestClient(app_blocking, raise_server_exceptions=False)
+        resp = client.post(
+            "/review",
+            headers=_headers(_REVIEWER_KEY),
+            json={"artifact": {}},
+        )
+        assert resp.status_code == 403
+        assert resp.json()["error"] == "diagnostic_gate_blocked"
+
+    def test_review_reviewer_nonstrict(self, app_nonstrict):
+        client = TestClient(app_nonstrict, raise_server_exceptions=False)
+        resp = client.post(
+            "/review",
+            headers=_headers(_REVIEWER_KEY),
+            json={"artifact": {}},
+        )
+        assert resp.status_code == 200
+
+    def test_review_invalid_key(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/review",
+            headers=_headers(_INVALID_KEY),
+            json={"artifact": {}},
+        )
+        assert resp.status_code == 401
+
+    def test_review_payload_parses_artifact_keys(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.post(
+            "/review",
+            headers=_headers(_OPERATOR_KEY),
+            json={"artifact": {"id": "a1", "status": "pending"}, "policy_context": {}},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "id" in data["artifact_keys"]
+        assert "status" in data["artifact_keys"]
+        assert data["policy_context_supplied"] is True
+
+
+# ---------------------------------------------------------------------------
+# Root endpoint
+# ---------------------------------------------------------------------------
+
+class TestRootEndpoint:
+    def test_root(self, app_pass):
+        client = TestClient(app_pass, raise_server_exceptions=False)
+        resp = client.get("/")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["service"] == "ortus-api"
+        assert data["version"] == "1.0.0"

@@ -1,0 +1,29 @@
+{
+  "artifact": "recovery_drill_report",
+  "version": 1,
+  "drill_started_at": "2026-03-28T21:10:11Z",
+  "drill_completed_at": "2026-03-28T21:10:11Z",
+  "duration_s": 0.063,
+  "pass": false,
+  "replay_parity": false,
+  "checked_artifact_ids": [
+    "rev_integ_01"
+  ],
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1
+  },
+  "results": [
+    {
+      "artifact_id": "rev_integ_01",
+      "status": "fail",
+      "parity": false,
+      "mismatch_detail": "field 'status' mismatch: stored='accept' replay='reject'",
+      "stored_verdict_digest": "d8f871f0d4edc5b2e5b9dfe71bf9e5998e5a785623f47c85eb1590653b72ea5f",
+      "replay_verdict_digest": "2f638719b1e021f2210109f73e5f010c12260b1e11d98885485c7ba5d83e0026",
+      "duration_ms": 62.27,
+      "error": null
+    }
+  ]
+}

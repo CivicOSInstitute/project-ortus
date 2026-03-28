@@ -24,7 +24,7 @@ PYTHONPATH=src pytest tests/ -q --tb=short
 PYTHONPATH=src python3 artifacts/F4/validate_declaration.py
 
 # repo hygiene
-PYTHONPATH=src python3 automation/nsf_preflight.py --strict
+PYTHONPATH=src python3 automation/preflight.py --strict
 
 # PRAESIDIUM smoke gate
 python3 scripts/p1_praesidium_smoke.py

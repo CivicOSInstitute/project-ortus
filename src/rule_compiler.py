@@ -453,11 +453,12 @@ def compile_source(
                 tag_counts[tag] = tag_counts.get(tag, 0) + 1
         all_rules.extend(rules)
 
-    compilation_id = f"cmp_{_digest({
-        'source_id': source_id,
-        'compiled_at': compiled_at,
-        'rule_count': len(all_rules),
-    })[:16]}"
+    compilation_fingerprint = {
+        "source_id": source_id,
+        "compiled_at": compiled_at,
+        "rule_count": len(all_rules),
+    }
+    compilation_id = f"cmp_{_digest(compilation_fingerprint)[:16]}"
 
     result: dict[str, Any] = {
         "source_id":                source_id,

@@ -31,6 +31,9 @@ python3 scripts/p1_praesidium_smoke.py
 
 # platform checks
 python3 scripts/check_platform.py
+
+# model diagnostic aperture (backend diagnostic gate + report)
+python3 scripts/model_diagnostic_aperture.py --verbose
 ```
 
 The build workflow follows a strict sequence: build, validate, verify, document, release. No release proceeds without green gate evidence.

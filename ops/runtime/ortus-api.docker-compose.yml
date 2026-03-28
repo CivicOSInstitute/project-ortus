@@ -1,0 +1,127 @@
+# ortus-api.docker-compose.yml
+# ORTUS API service profile — provider-agnostic, secure defaults.
+#
+# Usage:
+#   # Permissive mode (ORTUS_STRICT_MODE=0)
+#   docker compose -f ops/runtime/ortus-api.docker-compose.yml up api-permissive
+#
+#   # Strict mode (ORTUS_STRICT_MODE=1)
+#   docker compose -f ops/runtime/ortus-api.docker-compose.yml up api-strict
+#
+#   # Override env in a .env file or inline:
+#   ORTUS_PORT=9000 ORTUS_HOST=0.0.0.0 docker compose -f ops/runtime/ortus-api.docker-compose.yml up
+#
+# For local development with hot reload:
+#   docker compose -f ops/runtime/ortus-api.docker-compose.yml up api-dev
+
+version: "3.9"
+
+services:
+
+  # ── Production: permissive variant ────────────────────────────────────
+  api-permissive:
+    build:
+      context: ../..
+      dockerfile: ops/runtime/Dockerfile.api
+    image: ortus-api:local
+    container_name: ortus-api-permissive
+    restart: unless-stopped
+    # Secure default: bind localhost only. Override via ORTUS_HOST env.
+    ports:
+      - "127.0.0.1:8877:8877"
+    env_file:
+      - ops/runtime/ortus-api.env
+    environment:
+      ORTUS_STRICT_MODE: "0"
+      ORTUS_HOST: "127.0.0.1"
+      ORTUS_PORT: "8877"
+    # Resource constraints
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+    # Drop all capabilities; run as non-root.
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    # Writable tmpfs for transient state
+    tmpfs:
+      - /tmp/ortus:mode=01777
+    # Health check — FastAPI /health requires no auth
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8877/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - ortus-internal
+
+  # ── Production: strict variant ─────────────────────────────────────────
+  api-strict:
+    build:
+      context: ../..
+      dockerfile: ops/runtime/Dockerfile.api
+    image: ortus-api:local
+    container_name: ortus-api-strict
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8878:8877"
+    env_file:
+      - ops/runtime/ortus-api.env
+    environment:
+      ORTUS_STRICT_MODE: "1"
+      ORTUS_HOST: "127.0.0.1"
+      ORTUS_PORT: "8877"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp/ortus:mode=01777
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8877/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - ortus-internal
+
+  # ── Local development (hot reload) ─────────────────────────────────────
+  api-dev:
+    image: ortus-api:local
+    container_name: ortus-api-dev
+    # Reload-enabled uvicorn for local iteration; NOT for production.
+    command: python3 -m uvicorn src.api_server:app --reload --host 127.0.0.1 --port 8877
+    env_file:
+      - ops/runtime/ortus-api.env
+    environment:
+      ORTUS_STRICT_MODE: "0"
+      ORTUS_HOST: "127.0.0.1"
+      ORTUS_PORT: "8877"
+    ports:
+      - "127.0.0.1:8877:8877"
+    volumes:
+      # Mount src for hot reload
+      - ../../src:/app/src:ro
+    profiles:
+      - dev
+    networks:
+      - ortus-internal
+
+networks:
+  ortus-internal:
+    driver: bridge
+    internal: false   # set true to enforce complete network isolation

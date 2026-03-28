@@ -57,6 +57,7 @@ The build workflow follows a strict sequence: build, validate, verify, document,
 - MVP runbook: `docs/PRAESIDIUM_MVP_RUNBOOK.md`
 - Operator controls: `docs/F3_OPERATOR_RUNBOOK.md`
 - Readiness artifact: `artifacts/PRAESIDIUM_MVP_READY.md`
+- **Runtime deployment**: `ops/runtime/README.md` (systemd unit, Docker Compose, env var contract)
 
 ## Repository structure
 
@@ -67,6 +68,7 @@ The build workflow follows a strict sequence: build, validate, verify, document,
 - `artifacts/` - declarations, readiness evidence, generated outputs
 - `automation/` - preflight and helper tooling
 - `scripts/` - operational smoke and health scripts
+- `ops/runtime/` - **API service launch profiles (systemd, Docker Compose, env contract)**
 
 ## Governance posture
 

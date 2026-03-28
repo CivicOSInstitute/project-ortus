@@ -1,0 +1,240 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_id": "model-diagnostic-report",
+  "generated_at": "2026-03-28T19:19:31+00:00",
+  "generated_by": "model_diagnostic_aperture",
+  "script_version": "1.0.0",
+  "ortus_version": "1.0.0",
+  "gate_version": "1.0.0",
+  "fixture_digest": "f6f040fe083161ad3159235cb2efb43d0663921decea79699c3706e2cb910aa3",
+  "policy_digest": "cd56874a7a64ca5ddb4b860746946cba25707d47f0ec54487ff8bd9cb0b23095",
+  "overall_passed": false,
+  "total_stages": 4,
+  "stages_passed": 1,
+  "stages_blocked": 3,
+  "stages": [
+    {
+      "stage": 1,
+      "stage_name": "fresh_artifact_gate",
+      "description": "E4 gate evaluation against the diagnostic fixture without prior verdict",
+      "verdict_status": "reject",
+      "gate_decision": "block",
+      "gate_passed": false,
+      "gate_action": "always_block",
+      "reason_codes": [
+        "SCH001"
+      ],
+      "reason": "Gate blocked: DRK verdict is 'reject' (codes: ['SCH001']; gate_action=always_block).",
+      "review_id": "rev_59f89ef5ff85",
+      "informational_route": false,
+      "wall_clock_ms": 29.72,
+      "audit_record": {
+        "gate_action_reason_codes": [
+          "SCH001"
+        ],
+        "gate_version": "1.0.0",
+        "review_id": "rev_59f89ef5ff85",
+        "decision": "block",
+        "verdict_status": "reject",
+        "reason_codes": [
+          "SCH001"
+        ],
+        "gate_action": "always_block",
+        "informational_route": false,
+        "reviewed_artifact_ref": "gate:unresolved",
+        "emitted_at": "2026-03-28T19:19:31Z",
+        "policy_context_supplied": true,
+        "upstream_digest_chain": {
+          "drk_ingress_digest": "f0f08dc54042a4e154ca350def23e3765d9f858b6a8a6a351f12db8984e4915b",
+          "drk_canonical_input_digest": "f0f08dc54042a4e154ca350def23e3765d9f858b6a8a6a351f12db8984e4915b",
+          "drk_chain_digest": "b8437dc9bb613ceaf0a954b5a4f0adcfd8bead49e08271d8232e5f57383cb840"
+        },
+        "audit_record_digest": "434c45c69a0641b16f6dc9bf586b7effc2b91fd16207a05d3ad9d1ea593c89f5",
+        "pre_normalization_reason_code_snapshot": {
+          "reason_code_container_type": "list",
+          "reason_code_token_count_raw": 1,
+          "reason_code_token_count_raw_basis": "sequence_length",
+          "dropped_non_string_reason_code_tokens": 0,
+          "unknown_string_reason_code_tokens": [],
+          "unknown_string_reason_code_token_count": 0,
+          "malformed_reason_code_container_type": null,
+          "reason_code_shape_metadata": {
+            "iterated_token_source": "sequence_elements",
+            "iterated_token_type_names": [
+              "str"
+            ],
+            "iterated_string_token_count": 1
+          }
+        },
+        "audit_id": "aud_834196230b1a"
+      }
+    },
+    {
+      "stage": 2,
+      "stage_name": "pre_verdict_accept_gate",
+      "description": "E4 gate with pre-supplied accept verdict and reason code DIAG001",
+      "verdict_status": "accept",
+      "gate_decision": "pass",
+      "gate_passed": true,
+      "gate_action": "always_block",
+      "reason_codes": [
+        "DIAG001"
+      ],
+      "reason": "Gate open: verdict is 'accept' (review_id='diag-verdict-001'). [diagnostic: unknown_string_reason_code_tokens=DIAG001; unknown_string_reason_code_token_count=1]",
+      "review_id": "diag-verdict-001",
+      "informational_route": false,
+      "wall_clock_ms": 0.04,
+      "audit_record": {
+        "gate_action_reason_codes": [
+          "DIAG001"
+        ],
+        "gate_version": "1.0.0",
+        "review_id": "diag-verdict-001",
+        "decision": "pass",
+        "verdict_status": "accept",
+        "reason_codes": [
+          "DIAG001"
+        ],
+        "gate_action": "always_block",
+        "informational_route": false,
+        "reviewed_artifact_ref": "ortus:fixture:model-diagnostic-aperture",
+        "emitted_at": "2026-03-28T19:19:31Z",
+        "policy_context_supplied": false,
+        "upstream_digest_chain": {},
+        "audit_record_digest": "d6b19ad3813e12ac9475ce4d4932da2c116ae0f45b037c5c41d8fc41f70a92ea",
+        "pre_normalization_reason_code_snapshot": {
+          "reason_code_container_type": "list",
+          "reason_code_token_count_raw": 1,
+          "reason_code_token_count_raw_basis": "sequence_length",
+          "dropped_non_string_reason_code_tokens": 0,
+          "unknown_string_reason_code_tokens": [
+            "DIAG001"
+          ],
+          "unknown_string_reason_code_token_count": 1,
+          "malformed_reason_code_container_type": null,
+          "reason_code_shape_metadata": {
+            "iterated_token_source": "sequence_elements",
+            "iterated_token_type_names": [
+              "str"
+            ],
+            "iterated_string_token_count": 1
+          }
+        },
+        "audit_id": "aud_dad81b0267b3"
+      }
+    },
+    {
+      "stage": 3,
+      "stage_name": "pre_verdict_reject_gate",
+      "description": "E4 gate with pre-supplied reject verdict — must block",
+      "verdict_status": "reject",
+      "gate_decision": "block",
+      "gate_passed": false,
+      "gate_action": "always_block",
+      "reason_codes": [
+        "DIAG002",
+        "DIAG003"
+      ],
+      "reason": "Gate blocked: verdict is 'reject' (codes: ['DIAG002', 'DIAG003']; gate_action=always_block). [diagnostic: unknown_string_reason_code_tokens=DIAG002,DIAG003; unknown_string_reason_code_token_count=2]",
+      "review_id": "diag-verdict-002",
+      "informational_route": false,
+      "wall_clock_ms": 0.03,
+      "audit_record": {
+        "gate_action_reason_codes": [
+          "DIAG002",
+          "DIAG003"
+        ],
+        "gate_version": "1.0.0",
+        "review_id": "diag-verdict-002",
+        "decision": "block",
+        "verdict_status": "reject",
+        "reason_codes": [
+          "DIAG002",
+          "DIAG003"
+        ],
+        "gate_action": "always_block",
+        "informational_route": false,
+        "reviewed_artifact_ref": "ortus:fixture:model-diagnostic-aperture-reject",
+        "emitted_at": "2026-03-28T19:19:31Z",
+        "policy_context_supplied": false,
+        "upstream_digest_chain": {},
+        "audit_record_digest": "6574afc5d9b0e61b5beed299a9fa3ab618ca0d967a2f630c0a29fed363a70880",
+        "pre_normalization_reason_code_snapshot": {
+          "reason_code_container_type": "list",
+          "reason_code_token_count_raw": 2,
+          "reason_code_token_count_raw_basis": "sequence_length",
+          "dropped_non_string_reason_code_tokens": 0,
+          "unknown_string_reason_code_tokens": [
+            "DIAG002",
+            "DIAG003"
+          ],
+          "unknown_string_reason_code_token_count": 2,
+          "malformed_reason_code_container_type": null,
+          "reason_code_shape_metadata": {
+            "iterated_token_source": "sequence_elements",
+            "iterated_token_type_names": [
+              "str"
+            ],
+            "iterated_string_token_count": 2
+          }
+        },
+        "audit_id": "aud_41e0887e345e"
+      }
+    },
+    {
+      "stage": 4,
+      "stage_name": "pre_verdict_needs_review_gate",
+      "description": "E4 gate with pre-supplied needs_review verdict — must block",
+      "verdict_status": "needs_review",
+      "gate_decision": "block",
+      "gate_passed": false,
+      "gate_action": "always_block",
+      "reason_codes": [
+        "DIAG004"
+      ],
+      "reason": "Gate blocked: verdict is 'needs_review' (codes: ['DIAG004']; gate_action=always_block). [diagnostic: unknown_string_reason_code_tokens=DIAG004; unknown_string_reason_code_token_count=1]",
+      "review_id": "diag-verdict-003",
+      "informational_route": false,
+      "wall_clock_ms": 0.03,
+      "audit_record": {
+        "gate_action_reason_codes": [
+          "DIAG004"
+        ],
+        "gate_version": "1.0.0",
+        "review_id": "diag-verdict-003",
+        "decision": "block",
+        "verdict_status": "needs_review",
+        "reason_codes": [
+          "DIAG004"
+        ],
+        "gate_action": "always_block",
+        "informational_route": false,
+        "reviewed_artifact_ref": "ortus:fixture:model-diagnostic-aperture-review",
+        "emitted_at": "2026-03-28T19:19:31Z",
+        "policy_context_supplied": false,
+        "upstream_digest_chain": {},
+        "audit_record_digest": "b758425cc0b680cdda4cdaeb78fce0ac1c664fb3e97f47fe5584187bd282b052",
+        "pre_normalization_reason_code_snapshot": {
+          "reason_code_container_type": "list",
+          "reason_code_token_count_raw": 1,
+          "reason_code_token_count_raw_basis": "sequence_length",
+          "dropped_non_string_reason_code_tokens": 0,
+          "unknown_string_reason_code_tokens": [
+            "DIAG004"
+          ],
+          "unknown_string_reason_code_token_count": 1,
+          "malformed_reason_code_container_type": null,
+          "reason_code_shape_metadata": {
+            "iterated_token_source": "sequence_elements",
+            "iterated_token_type_names": [
+              "str"
+            ],
+            "iterated_string_token_count": 1
+          }
+        },
+        "audit_id": "aud_11bfceb1fb53"
+      }
+    }
+  ],
+  "dry_run": false
+}

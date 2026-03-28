@@ -41,4 +41,4 @@ jobs:
           PY
 
       - name: Test suite
-        run: pytest -q --maxfail=1
+        run: PYTHONPATH=src pytest -q --maxfail=1

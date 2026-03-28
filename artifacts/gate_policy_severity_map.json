@@ -1,0 +1,109 @@
+{
+  "artifact_version": "1.0.0",
+  "gate_version": "1.0.0",
+  "description": "Explicit severity-to-gate-action map for E4 Integration Gate. Determines gate action per reason code when verdict status is 'needs_review' or an unknown status. Accept verdicts always pass regardless of this map.",
+  "map_type": "severity_to_gate_action",
+  "action_values": ["always_block", "review_required", "informational"],
+  "map": {
+    "SCH001": {
+      "description": "Artifact fails schema validation",
+      "verdict_trigger": "reject",
+      "severity": "critical",
+      "gate_action": "always_block"
+    },
+    "SCH002": {
+      "description": "Required field missing from artifact",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "SCH003": {
+      "description": "Schema version mismatch",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "POL001": {
+      "description": "Data classification policy violation",
+      "verdict_trigger": "reject",
+      "severity": "critical",
+      "gate_action": "always_block"
+    },
+    "POL002": {
+      "description": "Retention policy violation",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "POL003": {
+      "description": "PII detected",
+      "verdict_trigger": "reject",
+      "severity": "critical",
+      "gate_action": "always_block"
+    },
+    "PRV001": {
+      "description": "Provenance chain incomplete or missing",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "PRV002": {
+      "description": "Provenance signature invalid or missing",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "PRV003": {
+      "description": "Pipeline version mismatch in provenance",
+      "verdict_trigger": "needs_review",
+      "severity": "minor",
+      "gate_action": "review_required"
+    },
+    "QLT001": {
+      "description": "Content quality threshold failure",
+      "verdict_trigger": "needs_review",
+      "severity": "minor",
+      "gate_action": "informational"
+    },
+    "QLT002": {
+      "description": "Prohibited or discouraged content patterns",
+      "verdict_trigger": "needs_review",
+      "severity": "major",
+      "gate_action": "review_required"
+    },
+    "GVN001": {
+      "description": "Missing governance approval (policy_context not supplied)",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "GVN002": {
+      "description": "NSF cleanliness gate — cache or temp artifacts detected",
+      "verdict_trigger": "needs_review",
+      "severity": "minor",
+      "gate_action": "review_required"
+    },
+    "GVN003": {
+      "description": "Compliance matrix entry missing",
+      "verdict_trigger": "reject",
+      "severity": "major",
+      "gate_action": "always_block"
+    },
+    "UNK001": {
+      "description": "No issues found (informational only)",
+      "verdict_trigger": "accept",
+      "severity": "info",
+      "gate_action": "informational"
+    }
+  },
+  "default_action": "always_block",
+  "notes": [
+    "Gate action is applied when verdict status is 'needs_review' or unknown/absent.",
+    "For 'reject' status, gate always blocks regardless of this map (deny-by-default for rejects).",
+    "This map refines behavior for 'needs_review' and unknown-status verdicts.",
+    "SCH001/POL001/POL003 are always_block regardless of verdict status (critical severity).",
+    "GVN002 and QLT002: review_required — gate blocks but surfaces for operator review.",
+    "GVN001/GVN003: always_block — fail-safe codes require explicit governance action.",
+    "UNK001: informational — used when accept verdict has no specific code."
+  ]
+}

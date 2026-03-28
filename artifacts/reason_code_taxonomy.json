@@ -1,0 +1,119 @@
+{
+  "taxonomy_version": "1.0.0",
+  "drk_version": ">=1.0.0",
+  "description": "DRK reason code taxonomy. Each code is a string identifier, machine-readable, suitable for audit logs and verdict objects.",
+  "codes": {
+    "SCH001": {
+      "code": "SCH001",
+      "description": "Artifact fails schema validation.",
+      "severity": "critical",
+      "category": "schema_violation",
+      "remediation": "Fix artifact to conform to the lane schema contract."
+    },
+    "SCH002": {
+      "code": "SCH002",
+      "description": "Required field missing from artifact.",
+      "severity": "major",
+      "category": "schema_violation",
+      "remediation": "Add the missing required field."
+    },
+    "SCH003": {
+      "code": "SCH003",
+      "description": "Schema version mismatch \u2014 artifact schema version does not match registry.",
+      "severity": "major",
+      "category": "schema_violation",
+      "remediation": "Regenerate artifact against current schema version or pin schema version in provenance."
+    },
+    "POL001": {
+      "code": "POL001",
+      "description": "Artifact violates data classification policy.",
+      "severity": "critical",
+      "category": "policy_violation",
+      "remediation": "Reclassify or redact sensitive content per DATA_CLASSIFICATION.md."
+    },
+    "POL002": {
+      "code": "POL002",
+      "description": "Retention policy violation \u2014 artifact exceeds TTL or lacks retention label.",
+      "severity": "major",
+      "category": "policy_violation",
+      "remediation": "Apply correct retention label or archive the artifact."
+    },
+    "POL003": {
+      "code": "POL003",
+      "description": "PII detected in artifact.",
+      "severity": "critical",
+      "category": "policy_violation",
+      "remediation": "Sanitize or redact PII before submission."
+    },
+    "PRV001": {
+      "code": "PRV001",
+      "description": "Artifact provenance chain is incomplete or missing.",
+      "severity": "major",
+      "category": "provenance_gap",
+      "remediation": "Provide generator commit SHA, environment hash, and pipeline version."
+    },
+    "PRV002": {
+      "code": "PRV002",
+      "description": "Provenance signature is invalid or missing.",
+      "severity": "major",
+      "category": "provenance_gap",
+      "remediation": "Re-sign artifact with the configured signing key."
+    },
+    "PRV003": {
+      "code": "PRV003",
+      "description": "Pipeline version in provenance does not match registry.",
+      "severity": "minor",
+      "category": "provenance_gap",
+      "remediation": "Re-run artifact generation with current pipeline version."
+    },
+    "QLT001": {
+      "code": "QLT001",
+      "description": "Artifact content fails quality threshold (e.g., too short, incoherent, placeholder text detected).",
+      "severity": "minor",
+      "category": "content_quality",
+      "remediation": "Improve content quality before re-submission."
+    },
+    "QLT002": {
+      "code": "QLT002",
+      "description": "Artifact contains prohibited or discouraged content patterns.",
+      "severity": "major",
+      "category": "content_quality",
+      "remediation": "Remove prohibited patterns per content guidelines."
+    },
+    "GVN001": {
+      "code": "GVN001",
+      "description": "Missing required governance approval for artifact integration.",
+      "severity": "major",
+      "category": "governance",
+      "remediation": "Obtain required governance approvals before integration."
+    },
+    "GVN002": {
+      "code": "GVN002",
+      "description": "Required policy signature context is missing or invalid for this review.",
+      "severity": "major",
+      "category": "governance",
+      "remediation": "Supply verified policy signature context before integration."
+    },
+    "GVN003": {
+      "code": "GVN003",
+      "description": "Required reviewed_artifact_ref (evidence linkage) is missing.",
+      "severity": "major",
+      "category": "governance",
+      "remediation": "Provide reviewed_artifact_ref to establish artifact traceability."
+    },
+    "OVR001": {
+      "code": "OVR001",
+      "description": "Operator override applied to permit integration despite prior block conditions.",
+      "severity": "info",
+      "category": "governance",
+      "remediation": "Verify override authorization, rationale, and audit trail are complete."
+    },
+    "UNK001": {
+      "code": "UNK001",
+      "description": "Review could not complete due to an internal DRK error.",
+      "severity": "info",
+      "category": "unknown",
+      "remediation": "Retry the review. If persistent, file a DRK bug report."
+    }
+  }
+}

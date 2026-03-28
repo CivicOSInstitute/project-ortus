@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/meta/artifact_provenance.schema.json",
+  "version": "0.1.0",
+  "type": "object",
+  "required": ["artifact_id", "pipeline_version", "generator_commit_sha", "environment_hash"],
+  "properties": {
+    "artifact_id": {"type": "string"},
+    "pipeline_version": {"type": "string"},
+    "generator_commit_sha": {"type": "string"},
+    "environment_hash": {"type": "string"}
+  },
+  "additionalProperties": false
+}

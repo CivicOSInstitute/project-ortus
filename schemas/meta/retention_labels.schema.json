@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/meta/retention_labels.schema.json",
+  "version": "0.1.0",
+  "type": "object",
+  "required": ["artifact", "classification", "retain_days"],
+  "properties": {
+    "artifact": {"type": "string"},
+    "classification": {"type": "string", "enum": ["public", "internal", "confidential"]},
+    "retain_days": {"type": "integer", "minimum": 1}
+  },
+  "additionalProperties": false
+}

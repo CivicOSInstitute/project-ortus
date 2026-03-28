@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/legal_policy_source.schema.json",
+  "title": "Legal / Policy Source Ingestion Contract",
+  "version": "1.0.0",
+  "description": "Normalized contract for ingesting legal and policy text sources. Represents sections, citations, and jurisdiction metadata extracted from raw legal/policy documents.",
+  "type": "object",
+  "required": ["source_id", "source_title", "source_type", "jurisdiction", "sections", "ingested_at", "normalizer_version", "raw_digest"],
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+      "description": "Unique identifier for this source document."
+    },
+    "source_title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable title of the source document."
+    },
+    "source_type": {
+      "type": "string",
+      "enum": ["statute", "regulation", "policy", "contract", "case_law", "standard", "guidance", "other"],
+      "description": "Classification of the legal or policy document type."
+    },
+    "jurisdiction": {
+      "type": "object",
+      "required": ["country", "region"],
+      "properties": {
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2 country code."
+        },
+        "region": {
+          "type": "string",
+          "description": "Sub-national or regional scope (e.g., state abbreviation, province code, or 'federal')."
+        },
+        "cross_border": {
+          "type": "boolean",
+          "default": false,
+          "description": "True if this source applies across multiple jurisdictions."
+        }
+      },
+      "additionalProperties": false
+    },
+    "effective_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Date from which this source is effective."
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["section_id", "heading", "text"],
+        "properties": {
+          "section_id": {
+            "type": "string",
+            "description": "Section identifier as it appears in the source (e.g., '§ 1234', 'Article 5', 'Section 2.1')."
+          },
+          "heading": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Section heading or title."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Full text of the section."
+          },
+          "citations": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/citation" },
+            "description": "Citations referenced within this section."
+          },
+          "tags": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Domain-specific tags for this section (e.g., 'data_retention', 'pii', 'reporting')."
+          }
+        },
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "citations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/citation" },
+      "description": "Top-level citations appearing in the document that were not section-local."
+    },
+    "ingested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "normalizer_version": {
+      "type": "string",
+      "description": "Version of the normalizer that produced this contract."
+    },
+    "raw_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hex digest of the raw source text before normalization."
+    }
+  },
+  "$defs": {
+    "citation": {
+      "type": "object",
+      "required": ["type", "reference"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["statute", "regulation", "rule", "case", "standard", "contract", "other"],
+          "description": "Type of the cited source."
+        },
+        "reference": {
+          "type": "string",
+          "description": "The citation reference string (e.g., '42 U.S.C. § 1981', 'GDPR Art. 17')."
+        },
+        "jurisdiction_hint": {
+          "type": "string",
+          "description": "Optional jurisdiction override for this specific citation."
+        },
+        "cited_in": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Section IDs within this document that cite this reference."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

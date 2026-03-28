@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "built_at": "2026-03-27T11:21:07.297815+00:00",
+  "entries": [
+    {
+      "review_id": "rev_integ_01",
+      "digest": "digest_integ_01",
+      "status": "accept",
+      "severity": "critical",
+      "reason_codes": [
+        "POL001"
+      ],
+      "stage_count": 2,
+      "stages": [
+        "ingress_canonicalization",
+        "verdict_emission"
+      ],
+      "emitted_at": "2026-03-27T10:00:00Z",
+      "stored_at": "2026-03-27T11:21:07.297538+00:00",
+      "content_hash": "82fa38aedc7c294e0f783189e63ba1e564c6621138e6a2e3c1db7653345452c4"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/praesidium_cli_reference.schema.json",
+  "title": "PRAESIDIUM CLI Reference Block",
+  "version": "1.0.0",
+  "description": "Machine-readable reference block emitted by praesidium_cli after every run. Appears as a JSON block after the human-readable summary, prefixed by '# REFERENCE — machine-readable'. Stable contract: required fields are always present and ordered; optional fields may be absent or null without breaking consumers.",
+  "type": "object",
+
+  "required": [
+    "review_id",
+    "digest",
+    "verdict",
+    "emitted_at",
+    "audit_artifact_path",
+    "audit_artifact_digest"
+  ],
+
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+      "description": "Unique review identifier. UUID-formatted or human-readable."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hex digest of the reviewed artifact (canonical JSON, sorted keys)."
+    },
+    "audit_artifact_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 hex digest of the emitted audit artifact."
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["accept", "reject", "needs_review"],
+      "description": "DRK deterministic review verdict for this artifact."
+    },
+    "reason_codes": {
+      "type": ["array", "null"],
+      "description": "Zero or more reason codes explaining the verdict. Backward-compatible optional field.",
+      "default": [],
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9]{2,6}$"
+      }
+    },
+    "audit_artifact_path": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Absolute or relative path to the emitted audit artifact file."
+    },
+    "trace_artifact_path": {
+      "type": ["string", "null"],
+      "description": "Path to the emitted trace artifact file, if --emit-trace was used. Null when trace was not requested. Backward-compatible optional field."
+    },
+    "summary_run_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}$",
+      "description": "Short 8-char hex run identifier from the PRAESIDIUM summary contract. Backward-compatible optional field."
+    },
+    "summary_artifact_path": {
+      "type": ["string", "null"],
+      "description": "Path to the emitted PRAESIDIUM summary artifact file. Backward-compatible optional field."
+    },
+    "summary_audit_trace_digest": {
+      "type": ["string", "null"],
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 digest of the linked audit trace artifact, as reported in the PRAESIDIUM summary. Backward-compatible optional field."
+    },
+    "emitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp when the reference block was emitted."
+    }
+  },
+
+  "additionalProperties": false
+}

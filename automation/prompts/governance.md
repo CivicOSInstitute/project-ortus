@@ -1,1 +1,0 @@
-Generate/update ORTUS daily governance readiness report in JSON and markdown under artifacts/governance/. Include promotion/recycle/reject counts, threshold pass-fail, exceptions, and top governance risks. Keep deterministic format.

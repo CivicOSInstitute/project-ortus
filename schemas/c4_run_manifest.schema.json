@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/c4_run_manifest.schema.json",
+  "title": "C4 Synthetic Citizen Generation Run Manifest",
+  "version": "1.0.0",
+  "description": "Artifact manifest for a C4 synthetic citizen generation or evaluation run. Records reproducibility proof (seed, config, hash) and output file locations.",
+  "type": "object",
+  "required": ["run_id", "run_label", "schema_version", "stage", "created_at", "generator", "reproducibility", "outputs"],
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}$",
+      "description": "Short 8-char hex run identifier."
+    },
+    "run_label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Human-readable label for this run."
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of this manifest schema."
+    },
+    "stage": {
+      "type": "string",
+      "const": "C4",
+      "description": "Ortus stage that produced this run."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of run start."
+    },
+    "generator": {
+      "type": "string",
+      "description": "Generator module or command that produced the output."
+    },
+    "reproducibility": {
+      "type": "object",
+      "description": "Reproducibility proof fields.",
+      "required": ["seed", "pass_index", "cohort_weights", "config_snapshot", "input_hash"],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "description": "Primary integer seed fed to the RNG."
+        },
+        "pass_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Evolution pass index used."
+        },
+        "cohort_weights": {
+          "type": "object",
+          "description": "COMMON/TAIL cohort sampling weights.",
+          "required": ["common", "tail"],
+          "properties": {
+            "common": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "tail": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "config_snapshot": {
+          "type": "object",
+          "description": "Frozen generator config at time of run.",
+          "properties": {
+            "schema_version": {
+              "type": "string",
+              "description": "Citizen profile schema version used."
+            },
+            "n_common": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Count of COMMON cohort profiles."
+            },
+            "n_tail": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Count of TAIL cohort profiles."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Total profiles generated."
+            }
+          },
+          "additionalProperties": false
+        },
+        "input_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of the output NDJSON file."
+        }
+      },
+      "additionalProperties": false
+    },
+    "outputs": {
+      "type": "object",
+      "description": "Output file paths and metadata.",
+      "required": ["ndjson"],
+      "properties": {
+        "ndjson": {
+          "type": "object",
+          "required": ["path", "record_count"],
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative path to the NDJSON output file."
+            },
+            "record_count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Number of records in the NDJSON file."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 of the NDJSON file (duplicates input_hash for convenience)."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "validation": {
+      "type": "object",
+      "description": "Validation results after generation.",
+      "properties": {
+        "profiles_validated": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of profiles that passed C1 schema validation."
+        },
+        "profiles_failed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of profiles that failed C1 schema validation."
+        },
+        "all_valid": {
+          "type": "boolean",
+          "description": "True if all profiles passed validation."
+        }
+      },
+      "additionalProperties": false
+    },
+    "run_summary": {
+      "type": "object",
+      "description": "Human-readable run summary.",
+      "properties": {
+        "total_profiles": {
+          "type": "integer"
+        },
+        "common_count": {
+          "type": "integer"
+        },
+        "tail_count": {
+          "type": "integer"
+        },
+        "pass_index": {
+          "type": "integer"
+        },
+        "seed": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

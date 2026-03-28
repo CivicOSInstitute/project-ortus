@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/drk_audit_trace.schema.json",
+  "title": "DRK Audit Trace Artifact",
+  "version": "1.0.0",
+  "description": "Per-review audit trace artifact emitted by the DRK pipeline. Contains ordered stage outcomes with reason codes, linked to review_id and digest.",
+  "type": "object",
+  "required": ["review_id", "digest", "trace_entries", "verdict", "stages", "stage_count", "emitted_at", "audit_artifact_digest"],
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+      "description": "Unique identifier for this review pass."
+    },
+    "digest": {
+      "type": "string",
+      "description": "Canonical SHA-256 fingerprint of the artifact under review (links to provenance chain)."
+    },
+    "trace_entries": {
+      "type": "array",
+      "description": "Ordered list of per-stage trace entries.",
+      "items": {
+        "$ref": "#/$defs/trace_entry"
+      }
+    },
+    "verdict": {
+      "$ref": "#/$defs/verdict_summary"
+    },
+    "stages": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "stage_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "emitted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fail_safe_reasons": {
+      "type": "array",
+      "description": "Fail-safe codes triggered during this review.",
+      "items": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{2,6}$"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "audit_artifact_digest": {
+      "type": "string",
+      "description": "SHA-256 fingerprint of this audit trace artifact itself."
+    }
+  },
+  "$defs": {
+    "trace_entry": {
+      "type": "object",
+      "required": ["stage", "review_id", "digest", "result", "reason_code", "reason_codes", "emitted_at", "_order"],
+      "properties": {
+        "stage": {
+          "type": "string",
+          "enum": ["ingress_canonicalization", "contract_evaluation", "quality_evaluation", "policy_evaluation", "provenance_synthesis", "verdict_emission"]
+        },
+        "review_id": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["pass", "fail", "warn", "skipped", "blocking_violations", "fail_safe_rejected", "reject", "needs_review", "accept", "unknown"]
+        },
+        "reason_code": {
+          "type": ["string", "null"]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "emitted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "_order": {
+          "type": "integer"
+        },
+        "errors": {
+          "type": "array",
+          "description": "Schema validation errors (contract_evaluation stage)."
+        },
+        "findings": {
+          "type": "array",
+          "description": "Quality findings (quality_evaluation stage)."
+        },
+        "violations": {
+          "type": "array",
+          "description": "Policy violations (policy_evaluation stage)."
+        },
+        "non_blocking_violations": {
+          "type": "array"
+        },
+        "policies_checked": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "fail_safe_rejected": {
+          "type": "boolean"
+        },
+        "fail_safe_reason": {
+          "type": "string"
+        },
+        "provenance": {
+          "type": "object"
+        },
+        "verdict": {
+          "type": "object"
+        },
+        "fail_safe_codes": {
+          "type": "array",
+          "description": "Fail-safe codes emitted at verdict stage."
+        }
+      },
+      "additionalProperties": false
+    },
+    "verdict_summary": {
+      "type": "object",
+      "required": ["review_id", "status", "reason_codes", "emitted_at"],
+      "properties": {
+        "review_id": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["accept", "reject", "needs_review"]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "major", "minor", "info"]
+        },
+        "category": {
+          "type": "string"
+        },
+        "remediation_hint": { "type": ["string", "null"] },
+        "reviewed_artifact_ref": {
+          "type": ["string", "null"],
+          "description": "Reference URI for the artifact under review."
+        },
+        "drk_version": {
+          "type": "string",
+          "description": "DRK pipeline version that produced this verdict."
+        },
+        "emitted_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

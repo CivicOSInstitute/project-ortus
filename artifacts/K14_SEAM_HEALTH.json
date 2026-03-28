@@ -1,0 +1,138 @@
+{
+  "artifact_id": "ortus-seam-health-k14",
+  "k14_project": "Project Ortus",
+  "k14_lane": "A-refill",
+  "generated_at": "2026-03-28T03:42:36+00:00",
+  "regeneration_command": "cd $(git rev-parse --show-toplevel)/ortus && python3 scripts/k14_seam_health_regen.py",
+  "run_environment": {
+    "python_version": "3.14.3",
+    "pytest_version": "9.0.2",
+    "cwd": "/Users/AI-OPS/.openclaw/workspace-burt/ortus",
+    "platform": "25.4.0"
+  },
+  "seam_suite_summary": {
+    "total_tests": 91,
+    "total_passed": 91,
+    "total_failed": 0,
+    "total_skipped": 0,
+    "exit_code": 0,
+    "wall_clock_seconds": 0.47
+  },
+  "seam_suites": {
+    "test_seam_validation": {
+      "file": "tests/test_seam_validation.py",
+      "tests": 39,
+      "passed": 39,
+      "failed": 0,
+      "skipped": 0,
+      "total_collected": 39,
+      "expected_min_collected": 39,
+      "collected_regressed": false,
+      "seams_covered": [
+        "SEAM-1",
+        "SEAM-2",
+        "SEAM-3",
+        "SEAM-4",
+        "SEAM-5"
+      ],
+      "modules_touched": [
+        "e2_policy_adapter",
+        "drk_pipeline",
+        "e4_integration_gate",
+        "c2_scenario_generator",
+        "c3_behavior_adapter",
+        "seam_adapter",
+        "stress_harness"
+      ]
+    },
+    "test_seam_adapter": {
+      "file": "tests/test_seam_adapter.py",
+      "tests": 52,
+      "passed": 52,
+      "failed": 0,
+      "skipped": 0,
+      "total_collected": 52,
+      "expected_min_collected": 50,
+      "collected_regressed": false,
+      "seams_covered": [
+        "SEAM-1",
+        "SEAM-2",
+        "SEAM-4"
+      ],
+      "modules_touched": [
+        "c3_behavior_adapter",
+        "e4_integration_gate",
+        "seam_adapter",
+        "stress_harness",
+        "state_machine"
+      ]
+    }
+  },
+  "regression_detection": {
+    "status": "PASS",
+    "policy": "collection floor per seam suite",
+    "baselines": {
+      "test_seam_validation": 39,
+      "test_seam_adapter": 50
+    },
+    "regressions": []
+  },
+  "seam_health": {
+    "seam_seam_1": {
+      "status": "PASS",
+      "seam_id": "SEAM-1",
+      "risk_tag": "low",
+      "suite_origin": "test_seam_adapter"
+    },
+    "seam_seam_2": {
+      "status": "PASS",
+      "seam_id": "SEAM-2",
+      "risk_tag": "low",
+      "suite_origin": "test_seam_adapter"
+    },
+    "seam_seam_3": {
+      "status": "PASS",
+      "seam_id": "SEAM-3",
+      "risk_tag": "medium",
+      "suite_origin": "test_seam_validation"
+    },
+    "seam_seam_4": {
+      "status": "PASS",
+      "seam_id": "SEAM-4",
+      "risk_tag": "medium",
+      "suite_origin": "test_seam_adapter"
+    },
+    "seam_seam_5": {
+      "status": "PASS",
+      "seam_id": "SEAM-5",
+      "risk_tag": "low",
+      "suite_origin": "test_seam_validation"
+    }
+  },
+  "preflight_strict": {
+    "status": "PASS",
+    "command": "python3 automation/nsf_preflight.py --strict",
+    "exit_code": 0,
+    "wall_clock_seconds": 0.14,
+    "stdout": "[preflight] repo: /Users/AI-OPS/.openclaw/workspace-burt\n[preflight] scope: ortus/\n[preflight] PASS",
+    "stderr": ""
+  },
+  "stitched_pipeline_tests": {
+    "note": "Covered within test_seam_adapter.py TestStitchedE2DrkE4Pipeline (4 scenarios)",
+    "overall_stitched_status": "PASS"
+  },
+  "seam_risk_summary": {
+    "low_risk_seams": [
+      "SEAM-1",
+      "SEAM-2",
+      "SEAM-5"
+    ],
+    "medium_risk_seams": [
+      "SEAM-3",
+      "SEAM-4"
+    ],
+    "high_risk_seams": []
+  },
+  "status": "PASS",
+  "k14_status": "READY"
+}

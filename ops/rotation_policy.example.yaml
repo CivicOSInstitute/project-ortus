@@ -1,0 +1,189 @@
+# ops/rotation_policy.example.yaml
+# ============================================================
+# ORTUS Key Rotation Policy
+# ============================================================
+# This file defines the rotation cadences and revoke-drill schedule
+# for all ORTUS-managed secrets. Point rotate_keys_reminder.py at
+# this file (or a versioned copy) to get due-rotation alerts.
+#
+# Format: YAML (parseable by rotate_keys_reminder.py)
+# Schema version: 1.0
+# ============================================================
+
+version: "1.0"
+
+# ----------------------------------------------------------
+# Rotation Cadence
+# ----------------------------------------------------------
+# Each entry maps an env var name to its rotation schedule.
+#
+# fields:
+#   cadence_days      — maximum age in days before rotation is due
+#   warning_days      — days before due date to start showing warnings
+#   owner             — team or role responsible for rotating this key
+#   store             — which secret store backend: keychain | vault
+#   store_path        — path/identifier in the secret store (see OPS_SECRETS_PROVISIONING.md)
+#   enabled           — true to include this key in reminder output; false to skip
+#   notes             — optional context (e.g., compliance requirement)
+
+rotation_cadence:
+
+  # --- ORTUS internal roles ---
+  - env_var: ORTUS_API_KEY
+    cadence_days: 90
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/primary
+    enabled: true
+    notes: Primary orchestration bearer token
+
+  - env_var: ORTUS_API_KEY_AUDIT
+    cadence_days: 180
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/audit
+    enabled: true
+    notes: Read-only audit and ledger queries
+
+  - env_var: ORTUS_API_KEY_PROVISION
+    cadence_days: 90
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/provision
+    enabled: true
+    notes: Provisioning citizens, scenarios, artifacts
+
+  - env_var: ORTUS_API_KEY_REVOKE
+    cadence_days: 180
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/revoke
+    enabled: true
+    notes: Emergency revoke and gate override
+
+  # --- Model provider keys ---
+  - env_var: OPENAI_API_KEY
+    cadence_days: 90
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/provider/openai
+    enabled: true
+    notes: OpenAI model adapter
+
+  - env_var: ANTHROPIC_API_KEY
+    cadence_days: 90
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/provider/anthropic
+    enabled: true
+    notes: Anthropic model adapter
+
+  - env_var: GOOGLE_API_KEY
+    cadence_days: 90
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/provider/google
+    enabled: true
+    notes: Google model adapter
+
+  - env_var: AZURE_OPENAI_API_KEY
+    cadence_days: 60
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/provider/azure
+    enabled: true
+    notes: Azure OpenAI adapter
+
+  # --- Internal service keys ---
+  - env_var: E3_LEDGER_API_KEY
+    cadence_days: 180
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/internal/e3-ledger
+    enabled: true
+    notes: Evidence Ledger service
+
+  - env_var: E4_GATE_API_KEY
+    cadence_days: 180
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/internal/e4-gate
+    enabled: true
+    notes: Gate CLI service
+
+  - env_var: SEAM_ADAPTER_API_KEY
+    cadence_days: 180
+    warning_days: 14
+    owner: platform-ops
+    store: vault
+    store_path: secret/ortus/internal/seam-adapter
+    enabled: true
+    notes: Seam Adapter service
+
+# ----------------------------------------------------------
+# Revoke Drill Schedule
+# ----------------------------------------------------------
+# Revoke drills validate that the revocation procedure works
+# and that operators can recover from a key compromise without
+# service interruption.
+#
+# frequency: how often to run the drill (per year)
+# participants: roles required to be present
+# scenario: brief description of the drill scenario
+
+revoke_drills:
+  schedule:
+    frequency: twice_yearly          # semi-annual
+    months: [3, 9]                   # March and September
+    day: 15                          # run on the 15th, or nearest business day
+
+  parameters:
+    environments: [staging]         # NEVER run a revoke drill against production without a separate explicit authorisation
+    timeout_minutes: 30             # drill must complete within this window
+    require_incident_ticket: true   # must open a ticket before the drill begins
+
+  scenario_templates:
+    - id: revoke_provider_key
+      description: Simulate exposure of a model provider key (OpenAI) — revoke and rotate without service interruption
+      target_env_var: OPENAI_API_KEY
+      expected_recovery_time_minutes: 15
+
+    - id: revoke_orchestration_key
+      description: Simulate exposure of the primary ORTUS orchestration key — revoke and rotate via revocation key
+      target_env_var: ORTUS_API_KEY
+      expected_recovery_time_minutes: 20
+
+    - id: revoke_ledger_key
+      description: Simulate exposure of the Evidence Ledger service key — revoke and rotate
+      target_env_var: E3_LEDGER_API_KEY
+      expected_recovery_time_minutes: 10
+
+    - id: revoke_all_internal
+      description: Cascade revocation of all internal service keys — validate layered revocation capability
+      target_env_var: null           # null means all internal keys
+      expected_recovery_time_minutes: 30
+
+  post_drill:
+    report_required: true           # a written report must be filed to E3 after each drill
+    file_to: artifacts/e3_ledger/artifacts/revoke_drill_<YYYYMM>/
+    owner_review: platform-ops-lead
+    notify: security@civicos.institute
+
+# ----------------------------------------------------------
+# Policy Metadata
+# ----------------------------------------------------------
+policy_name: ORTUS Production Key Rotation Policy
+version: "1.0"
+effective_date: "2026-03-28"
+owner: platform-ops
+next_review: "2026-06-28"

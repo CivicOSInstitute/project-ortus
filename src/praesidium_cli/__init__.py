@@ -44,6 +44,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 from audit_trace import emit_audit_trace, validate_audit_trace_artifact
+from model_diagnostic_gate import run_diagnostic_gate, format_gate_status_line, GateStatus
 from drk_pipeline import FailSafeRejection, PipelineStageError, PolicyViolation
 from praesidium_contract import emit_praesidium_summary, validate_summary
 
@@ -366,6 +367,19 @@ Examples:
         metavar="PATH",
         help="Validate a pre-existing audit trace artifact file.",
     )
+    parser.add_argument(
+        "--diagnostic-gate",
+        action="store_true",
+        help="Run the model diagnostic gate before the review pipeline. "
+             "Emits gate status to stdout without blocking (non-strict mode).",
+    )
+    parser.add_argument(
+        "--diagnostic-gate-strict",
+        action="store_true",
+        help="Run the model diagnostic gate in strict mode: BLOCKED providers "
+             "cause sys.exit before the review pipeline runs. "
+             "Implies --diagnostic-gate.",
+    )
 
     return parser
 
@@ -407,6 +421,20 @@ def main(argv: list[str] | None = None) -> int:
     # Load inputs
     artifact = load_artifact(args.artifact)
     args.policy_context = load_policy_context(args.policy_context_path)
+
+    # ── Optional: model diagnostic gate ───────────────────────────────────────
+    # Run the diagnostic gate before the review pipeline when requested.
+    # Non-strict (--diagnostic-gate only): emit status, always continue.
+    # Strict (--diagnostic-gate-strict): if any provider is BLOCKED, exit before pipeline.
+    if args.diagnostic_gate or args.diagnostic_gate_strict:
+        gate_strict = args.diagnostic_gate_strict
+        gate_result = run_diagnostic_gate(strict=gate_strict)
+        print(format_gate_status_line(gate_result))
+        if gate_strict and not gate_result.allow_reasoning:
+            sys.exit(
+                f"praesidium: diagnostic gate BLOCKED — "
+                f"allow_reasoning={gate_result.allow_reasoning} | {gate_result.summary}"
+            )
 
     # Run deterministic review path
     audit_artifact, trace_entries, emitted_at = run_review(artifact, args)

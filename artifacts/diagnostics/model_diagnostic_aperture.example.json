@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-03-28T19:12:00Z",
+  "overall_status": "DEGRADED",
+  "allow_reasoning": true,
+  "providers": [
+    {
+      "name": "mock",
+      "model": "mock-default",
+      "status": "READY",
+      "notes": null
+    },
+    {
+      "name": "local",
+      "model": "llama3",
+      "status": "READY",
+      "notes": null
+    },
+    {
+      "name": "openai",
+      "model": "gpt-4o",
+      "status": "DEGRADED",
+      "notes": "API key present; ORTUS_LIVE_HTTP=0 — falling back to deterministic canned responses."
+    },
+    {
+      "name": "anthropic",
+      "model": "claude-3-5-sonnet-20241022",
+      "status": "READY",
+      "notes": null
+    },
+    {
+      "name": "minimax",
+      "model": "MiniMax-Text-01",
+      "status": "BLOCKED",
+      "notes": "MINIMAX_API_KEY is not set. All generate and extract calls return error=NOT_CONFIGURED."
+    }
+  ],
+  "_meta": {
+    "schema": "model_diagnostic_aperture",
+    "version": "1.0.0",
+    "description": "Static example payload for the model_diagnostic_aperture frontend view. Replace with live output from the Ortus diagnostics pipeline."
+  }
+}

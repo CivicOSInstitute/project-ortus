@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Diagnostic Aperture — Ortus</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #21253a;
+      --border: #2e3347;
+      --text: #e2e4ed;
+      --muted: #7c8099;
+      --green: #2dd4a8;
+      --amber: #f5a623;
+      --red: #f56565;
+      --blue: #60a5fa;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    header .badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-ready    { background: rgba(45,212,168,0.15); color: var(--green); }
+    .badge-degraded { background: rgba(245,166,35,0.15);  color: var(--amber); }
+    .badge-blocked  { background: rgba(245,101,101,0.15); color: var(--red); }
+
+    main {
+      flex: 1;
+      padding: 28px;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ── Non-technical summary ── */
+    .summary-banner {
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 24px;
+      border: 1px solid;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .summary-banner.banner-ready    { background: rgba(45,212,168,0.07);  border-color: rgba(45,212,168,0.25); }
+    .summary-banner.banner-degraded { background: rgba(245,166,35,0.07);   border-color: rgba(245,166,35,0.25); }
+    .summary-banner.banner-blocked  { background: rgba(245,101,101,0.07); border-color: rgba(245,101,101,0.25); }
+    .summary-banner .icon { font-size: 22px; line-height: 1; flex-shrink: 0; }
+    .summary-banner p { font-size: 14px; line-height: 1.6; color: var(--text); }
+    .summary-banner .reasoning-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 5px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .rb-yes { background: rgba(45,212,168,0.2); color: var(--green); }
+    .rb-no  { background: rgba(245,101,101,0.2); color: var(--red); }
+
+    /* ── Provider cards ── */
+    .providers-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .providers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .provider-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .provider-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .provider-card.s-ready::before    { background: var(--green); }
+    .provider-card.s-degraded::before { background: var(--amber); }
+    .provider-card.s-blocked::before  { background: var(--red); }
+
+    .provider-name {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .provider-model {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 20px;
+      letter-spacing: 0.04em;
+    }
+    .status-pill.sp-ready    { background: rgba(45,212,168,0.15); color: var(--green); }
+    .status-pill.sp-degraded { background: rgba(245,166,35,0.15);  color: var(--amber); }
+    .status-pill.sp-blocked  { background: rgba(245,101,101,0.15); color: var(--red); }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-d { background: var(--green); }
+    .dot-w { background: var(--amber); animation: pulse-amber 2s ease-in-out infinite; }
+    .dot-b { background: var(--red); }
+
+    @keyframes pulse-amber {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    .provider-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    /* ── Allow-reasoning block ── */
+    .reasoning-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+    }
+    .reasoning-block h2 {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .reasoning-block p {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+    .reasoning-block code {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--blue);
+    }
+    .reasoning-val {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+    .rv-yes { color: var(--green); }
+    .rv-no  { color: var(--red); }
+
+    /* ── Technical JSON view ── */
+    .tech-section {
+      margin-top: 28px;
+    }
+    .tech-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .tech-header h2 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .toggle-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      padding: 4px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-family: var(--font);
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .toggle-btn:hover { color: var(--text); border-color: var(--muted); }
+    .json-view {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: none;
+      overflow-x: auto;
+    }
+    .json-view.visible { display: block; }
+    .json-view pre {
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--text);
+      white-space: pre;
+    }
+    .json-key   { color: #7dd3fc; }
+    .json-str   { color: #86efac; }
+    .json-num   { color: #fcd34d; }
+    .json-bool  { color: #c4b5fd; }
+    .json-null  { color: var(--muted); }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 12px 28px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* ── Error state ── */
+    .error-msg {
+      background: rgba(245,101,101,0.1);
+      border: 1px solid rgba(245,101,101,0.3);
+      border-radius: 8px;
+      padding: 16px 20px;
+      color: var(--red);
+      font-size: 13px;
+    }
+
+    /* ── Loading ── */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Model Diagnostic Aperture</h1>
+  <span id="header-badge" class="badge">—</span>
+</header>
+
+<main>
+  <div id="app-root">
+    <div class="loading">Loading diagnostic data…</div>
+  </div>
+
+  <div class="tech-section">
+    <div class="tech-header">
+      <h2>Technical Payload</h2>
+      <button class="toggle-btn" id="toggle-json" onclick="toggleJson()">Show raw</button>
+    </div>
+    <div class="json-view" id="json-view">
+      <pre id="json-pretty"></pre>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>ORTUS · Praesidium Accountability Architecture</span>
+  <span id="ts-label"></span>
+</footer>
+
+<script>
+  /* ─────────────────────────────────────────────────────────────
+     Minimal JSON syntax highlighter (no dependency)
+  ───────────────────────────────────────────────────────────── */
+  function highlight(val, indent) {
+    const pad = '  '.repeat(indent);
+    if (val === null)         return `<span class="json-null">null</span>`;
+    if (typeof val === 'boolean') return `<span class="json-bool">${val}</span>`;
+    if (typeof val === 'number')  return `<span class="json-num">${val}</span>`;
+    if (typeof val === 'string')  return `<span class="json-str">"${esc(val)}"</span>`;
+
+    if (Array.isArray(val)) {
+      if (val.length === 0) return '[]';
+      const inner = val.map(v => pad + '  ' + highlight(v, indent + 1)).join(',\n');
+      return `[\n${inner}\n${pad}]`;
+    }
+
+    const keys = Object.keys(val);
+    if (keys.length === 0) return '{}';
+    const pairs = keys.map(k =>
+      `${pad}  <span class="json-key">"${esc(k)}"</span>: ${highlight(val[k], indent + 1)}`
+    );
+    return `{\n${pairs.join(',\n')}\n${pad}}`;
+  }
+
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     Status colour / label helpers
+  ───────────────────────────────────────────────────────────── */
+  const STATUS_CLASS = { READY: 's-ready', DEGRADED: 's-degraded', BLOCKED: 's-blocked' };
+  const PILL_CLASS   = { READY: 'sp-ready', DEGRADED: 'sp-degraded', BLOCKED: 'sp-blocked' };
+  const DOT_CLASS    = { READY: 'dot-d',   DEGRADED: 'dot-w',        BLOCKED: 'dot-b' };
+  const BADGE_CLASS  = { READY: 'badge-ready', DEGRADED: 'badge-degraded', BLOCKED: 'badge-blocked' };
+
+  const SUMMARY_MESSAGES = {
+    READY: {
+      icon: '✓',
+      cls:  'banner-ready',
+      msg:  'All model providers are fully operational. Reasoning is enabled and requests are being processed normally.',
+    },
+    DEGRADED: {
+      icon: '⚠',
+      cls:  'banner-degraded',
+      msg:  'One or more model providers are running with reduced capacity or degraded performance. Review individual provider cards for details.',
+    },
+    BLOCKED: {
+      icon: '✗',
+      cls:  'banner-blocked',
+      msg:  'Critical providers are blocked. No reasoning requests can be processed. Immediate operator review is required.',
+    },
+  };
+
+  const PLAIN_EXPLANATIONS = {
+    READY:    'This provider is healthy and processing requests normally.',
+    DEGRADED: 'This provider is available but experiencing issues — responses may be slower or less reliable.',
+    BLOCKED:  'This provider is blocked and cannot be used. Requests will fail or fall back to other providers.',
+  };
+
+  /* ─────────────────────────────────────────────────────────────
+     Render
+  ───────────────────────────────────────────────────────────── */
+  function render(data) {
+    const root  = document.getElementById('app-root');
+    const badge = document.getElementById('header-badge');
+    const ts    = document.getElementById('ts-label');
+
+    // Overall status (highest-severity provider drives it)
+    const overall = data.overall_status || overallStatus(data.providers);
+
+    badge.className  = `badge ${BADGE_CLASS[overall] || 'badge-degraded'}`;
+    badge.textContent = overall;
+
+    const summ = SUMMARY_MESSAGES[overall] || SUMMARY_MESSAGES.DEGRADED;
+    const rTag = data.allow_reasoning
+      ? `<span class="reasoning-badge rb-yes">allow_reasoning ON</span>`
+      : `<span class="reasoning-badge rb-no">allow_reasoning OFF</span>`;
+
+    let html = `
+      <div class="summary-banner ${summ.cls}">
+        <span class="icon">${summ.icon}</span>
+        <p>${summ.msg} ${rTag}</p>
+      </div>
+
+      <div class="providers-label">Provider Status</div>
+      <div class="providers-grid">
+    `;
+
+    for (const p of data.providers) {
+      const cls   = STATUS_CLASS[p.status]   || 's-degraded';
+      const pill  = PILL_CLASS[p.status]      || 'sp-degraded';
+      const dot   = DOT_CLASS[p.status]       || 'dot-w';
+      const note  = PLAIN_EXPLANATIONS[p.status] || '';
+      const model = p.model ? `<div class="provider-model">${esc(p.model)}</div>` : '';
+
+      html += `
+        <div class="provider-card ${cls}">
+          <div class="provider-name">${esc(p.name)}</div>
+          ${model}
+          <span class="status-pill ${pill}">
+            <span class="dot ${dot}"></span>
+            ${p.status}
+          </span>
+          ${note ? `<div class="provider-note">${note}</div>` : ''}
+        </div>
+      `;
+    }
+
+    html += `</div>`;
+
+    // allow_reasoning block
+    const rClass = data.allow_reasoning ? 'rv-yes' : 'rv-no';
+    const rText  = data.allow_reasoning ? 'Enabled — reasoning requests will be sent to capable providers.' : 'Disabled — reasoning requests will be rejected at the integration gate.';
+    const rDetail = data.allow_reasoning !== undefined
+      ? `<p>Global reasoning flag <code>allow_reasoning</code>: <span class="reasoning-val ${rClass}">${data.allow_reasoning}</span></p><p style="margin-top:6px">${rText}</p>`
+      : '';
+
+    if (rDetail) {
+      html += `
+        <div class="reasoning-block">
+          <h2>Reasoning Gate</h2>
+          ${rDetail}
+        </div>
+      `;
+    }
+
+    root.innerHTML = html;
+
+    // JSON
+    document.getElementById('json-pretty').innerHTML = highlight(data, 0);
+
+    // Timestamp
+    if (data.generated_at) {
+      ts.textContent = `Generated ${data.generated_at}`;
+    }
+  }
+
+  function overallStatus(providers) {
+    if (!providers || providers.length === 0) return 'DEGRADED';
+    if (providers.some(p => p.status === 'BLOCKED'))  return 'BLOCKED';
+    if (providers.some(p => p.status === 'DEGRADED')) return 'DEGRADED';
+    return 'READY';
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     Toggle raw JSON
+  ───────────────────────────────────────────────────────────── */
+  function toggleJson() {
+    const el = document.getElementById('json-view');
+    const btn = document.getElementById('toggle-json');
+    const open = el.classList.toggle('visible');
+    btn.textContent = open ? 'Hide raw' : 'Show raw';
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     JSON load: embedded first, then file URL param
+  ───────────────────────────────────────────────────────────── */
+  function load(payload) {
+    try {
+      const data = typeof payload === 'string' ? JSON.parse(payload) : payload;
+      render(data);
+    } catch (e) {
+      document.getElementById('app-root').innerHTML =
+        `<div class="error-msg">Failed to parse diagnostic payload: ${esc(e.message)}</div>`;
+    }
+  }
+
+  // 1. Embedded JSON (inlined by server/backend; remove the script tag from
+  //    the HTML template and instead inject the variable below).
+  //    The JS variable WINDOW_DIAGNOSTIC_JSON can be set before this script runs.
+  if (typeof WINDOW_DIAGNOSTIC_JSON !== 'undefined') {
+    load(WINDOW_DIAGNOSTIC_JSON);
+  } else {
+    // 2. Fetch from file URL passed via ?data=<path>
+    const params = new URLSearchParams(location.search);
+    const url    = params.get('data');
+    if (url) {
+      fetch(url)
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then(load)
+        .catch(err => {
+          document.getElementById('app-root').innerHTML =
+            `<div class="error-msg">Could not load ${esc(url)}: ${esc(err.message)}</div>`;
+        });
+    } else {
+      document.getElementById('app-root').innerHTML =
+        `<div class="error-msg">No diagnostic payload provided. Embed WINDOW_DIAGNOSTIC_JSON or pass ?data=&lt;url&gt;.</div>`;
+    }
+  }
+</script>
+</body>
+</html>

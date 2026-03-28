@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/api/diagnostic_run_response.schema.json",
+  "title": "Diagnostic Run — Success Response (200)",
+  "version": "1.0.0",
+  "description": "Success response envelope for the DRK diagnostic run endpoint.",
+  "type": "object",
+  "required": ["overall_status", "allow_reasoning", "strict_blocked"],
+  "properties": {
+    "overall_status": {
+      "type": "string",
+      "enum": ["READY", "DEGRADED", "BLOCKED"]
+    },
+    "allow_reasoning": {"type": "boolean"},
+    "strict_blocked": {"type": "boolean"},
+    "summary": {
+      "type": ["string", "null"]
+    },
+    "provider_results": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status", "provider", "checks", "allow_reasoning"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["READY", "DEGRADED", "BLOCKED"]
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["openai", "anthropic", "minimax", "local", "mock"]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["check", "passed", "message", "severity"],
+              "properties": {
+                "check": {
+                  "type": "string",
+                  "enum": ["auth_present", "transport_live", "contract_generate", "determinism", "latency", "error_rate"]
+                },
+                "passed": {"type": "boolean"},
+                "message": {"type": "string", "minLength": 1},
+                "detail": {"type": ["object", "null"]},
+                "severity": {
+                  "type": "string",
+                  "enum": ["info", "warn", "critical"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "allow_reasoning": {"type": "boolean"},
+          "messages": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "latency_ms": {"type": ["number", "null"]},
+          "error_rate": {"type": ["number", "null"], "minimum": 0, "maximum": 1}
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

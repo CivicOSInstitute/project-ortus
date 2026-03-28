@@ -749,7 +749,7 @@ class TestAuditTraceSchemaValidation:
         self, clean_artifact, monkeypatch
     ):
         artifact = emit_audit_trace(artifact=clean_artifact, review_id="rev_val_nojs_04d")
-        artifact["trace_entries"][2]["stage"] = "品質評価"
+        artifact["trace_entries"][2]["stage"] = "качество"
         artifact["stages"] = [e["stage"] for e in artifact["trace_entries"]]
 
         artifact_without_digest = dict(artifact)
@@ -769,7 +769,7 @@ class TestAuditTraceSchemaValidation:
             validate_audit_trace_artifact(artifact)
 
         msg = str(excinfo.value)
-        assert "trace_entries[2]='品質評価'" in msg
+        assert "trace_entries[2]='качество'" in msg
         assert "normalization collapsed to empty token" in msg
         assert "allowed stages" in msg
 

@@ -410,7 +410,7 @@ class TestPolicyPackAdapter:
 
     def test_adapter_global_and_pack_first_differ(self):
         """
-       同一个 packs 列表，用 global 和 pack_first 必须产生不同的顺序。
+       For the same packs list, global and pack_first should produce different orderings.
         This test makes the semantic difference explicit and guards against
         future accidental convergence/aliasing.
         """

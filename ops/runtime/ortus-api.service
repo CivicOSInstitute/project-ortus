@@ -1,0 +1,60 @@
+[Unit]
+Description=ORTUS API Server (ORTUS_STRICT_MODE=%i)
+Documentation=https://github.com/civicos/ortus#readme
+After=network-online.target
+Wants=network-online.target
+
+# One instance per strict mode variant: strict (1) and permissive (0)
+# Enable with:  systemctl enable ortus-api@1 --now
+# Start with:   systemctl start ortus-api@1
+# View logs:    journalctl -u ortus-api@1 -f
+
+[Service]
+Type=simple
+User=ortus
+Group=ortus
+
+# Bind to localhost by default; override via ORTUS_HOST if you need a specific interface.
+# Explicit port via ORTUS_PORT env — no reliance on CLI default.
+ExecStart=/usr/bin/env python3 -m uvicorn \
+    src.api_server:app \
+    --host "${ORTUS_HOST:-127.0.0.1}" \
+    --port "${ORTUS_PORT:-8877}" \
+    --access-log
+
+Restart=on-failure
+RestartSec=5s
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# Read-only /usr and /boot; writable dirs declared explicitly
+ReadWritePaths=/var/log/ortus /var/run/ortus
+
+# Drop ambient capabilities; retain only what's needed
+CapabilityBoundingSet=
+
+# Hard link + symlink attacks are less relevant for a stateless API process,
+# but we lock down /proc and /sys
+ProtectProc=invisible
+ProcSubset=pid
+
+# Environment
+EnvironmentFile=-/etc/ortus/ortus-api.env
+
+# Strict mode variant label (0 = permissive, 1 = strict)
+Environment="ORTUS_STRICT_MODE=%i"
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ortus-api
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=256
+
+[Install]
+WantedBy=multi-user.target

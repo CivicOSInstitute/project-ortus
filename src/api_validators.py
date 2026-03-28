@@ -145,6 +145,10 @@ DIAGNOSTIC_RUN_REQUEST_SCHEMA = "diagnostic_run_request.schema.json"
 DIAGNOSTIC_RUN_RESPONSE_SCHEMA = "diagnostic_run_response.schema.json"
 PRAESIDIUM_RUN_REQUEST_SCHEMA = "praesidium_run_request.schema.json"
 PRAESIDIUM_RUN_RESPONSE_SCHEMA = "praesidium_run_response.schema.json"
+REPLAY_CHECK_REQUEST_SCHEMA = "replay_check_request.schema.json"
+REPLAY_CHECK_RESPONSE_SCHEMA = "replay_check_response.schema.json"
+CROSS_ARTIFACTS_CHECK_REQUEST_SCHEMA = "cross_artifacts_check_request.schema.json"
+CROSS_ARTIFACTS_CHECK_RESPONSE_SCHEMA = "cross_artifacts_check_response.schema.json"
 
 
 def validateDiagnosticRunRequest(
@@ -214,6 +218,126 @@ def validatePraesidiumRunResponse(
         return [str(e)]
 
     return validate_instance(payload, schema)
+
+
+# ---------------------------------------------------------------------------
+# Replay Check validators
+# ---------------------------------------------------------------------------
+
+
+def validateReplayCheckRequest(
+    payload: dict[str, Any],
+) -> list[str]:
+    """
+    Validate an inbound replay-check request payload.
+
+    Returns a list of error messages (empty = valid).
+    """
+    try:
+        schema = _load_schema(REPLAY_CHECK_REQUEST_SCHEMA)
+    except KeyError as e:
+        return [str(e)]
+
+    return validate_instance(payload, schema)
+
+
+def validateReplayCheckResponse(
+    payload: dict[str, Any],
+) -> list[str]:
+    """
+    Validate an outbound replay-check success response payload.
+
+    Returns a list of error messages (empty = valid).
+    """
+    try:
+        schema = _load_schema(REPLAY_CHECK_RESPONSE_SCHEMA)
+    except KeyError as e:
+        return [str(e)]
+
+    return validate_instance(payload, schema)
+
+
+# ---------------------------------------------------------------------------
+# Cross-Artifact Check validators
+# ---------------------------------------------------------------------------
+
+
+def validateCrossArtifactsCheckRequest(
+    payload: dict[str, Any],
+) -> list[str]:
+    """
+    Validate an inbound cross-artifact consistency check request payload.
+
+    Returns a list of error messages (empty = valid).
+    """
+    try:
+        schema = _load_schema(CROSS_ARTIFACTS_CHECK_REQUEST_SCHEMA)
+    except KeyError as e:
+        return [str(e)]
+
+    return validate_instance(payload, schema)
+
+
+def validateCrossArtifactsCheckResponse(
+    payload: dict[str, Any],
+) -> list[str]:
+    """
+    Validate an outbound cross-artifact consistency check success response payload.
+
+    Returns a list of error messages (empty = valid).
+    """
+    try:
+        schema = _load_schema(CROSS_ARTIFACTS_CHECK_RESPONSE_SCHEMA)
+    except KeyError as e:
+        return [str(e)]
+
+    return validate_instance(payload, schema)
+
+
+# ---------------------------------------------------------------------------
+# Convenience validators returning APIError
+# ---------------------------------------------------------------------------
+
+def validate_or_raise_replay_request(
+    payload: dict[str, Any],
+    request_id: str | None = None,
+) -> list[str]:
+    """
+    Validate a replay-check request.
+
+    Returns [] if valid.
+    Raises APIError (http_status 400) on validation failure.
+    """
+    errors = validateReplayCheckRequest(payload)
+    if errors:
+        raise APIError(
+            code="INVALID_REQUEST",
+            message="Replay check request validation failed",
+            details=errors,
+            request_id=request_id,
+        )
+    return errors
+
+
+def validate_or_raise_cross_artifacts_request(
+    payload: dict[str, Any],
+    request_id: str | None = None,
+) -> list[str]:
+    """
+    Validate a cross-artifact consistency check request.
+
+    Returns [] if valid.
+    Raises APIError (http_status 400) on validation failure.
+    """
+    errors = validateCrossArtifactsCheckRequest(payload)
+    if errors:
+        raise APIError(
+            code="INVALID_REQUEST",
+            message="Cross-artifact consistency check request validation failed",
+            details=errors,
+            request_id=request_id,
+        )
+    return errors
 
 
 # ---------------------------------------------------------------------------

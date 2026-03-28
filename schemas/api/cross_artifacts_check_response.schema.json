@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/api/cross_artifacts_check_response.schema.json",
+  "title": "Cross-Artifact Consistency Check — Success Response (200)",
+  "version": "1.0.0",
+  "description": "Success response for the cross-artifact consistency check endpoint.",
+  "type": "object",
+  "required": ["request_id", "validator_used", "valid", "checks"],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "description": "Request correlation identifier propagated from the inbound X-Request-ID header."
+    },
+    "validator_used": {
+      "type": "string",
+      "enum": ["praesidium", "drk"]
+    },
+    "valid": {
+      "type": "boolean",
+      "description": "True when all consistency checks passed."
+    },
+    "checks": {
+      "type": "object",
+      "required": ["schema_valid", "consistency_valid", "cross_artifact_valid"],
+      "properties": {
+        "schema_valid": {
+          "type": "boolean",
+          "description": "True when the artifact passed JSON Schema validation."
+        },
+        "consistency_valid": {
+          "type": "boolean",
+          "description": "True when cross-field consistency checks passed."
+        },
+        "cross_artifact_valid": {
+          "type": "boolean",
+          "description": "True when the linked artifact cross-check passed (audit_trace_digest, run_id derivation)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "error_details": {
+      "type": ["array", "null"],
+      "description": "List of validation error messages. Present and non-empty when valid=False.",
+      "items": {"type": "string"}
+    },
+    "expected_match": {
+      "type": ["object", "null"],
+      "description": "Present when an expected block was supplied. Describes whether each expected field matched.",
+      "properties": {
+        "verdict_status_match": {
+          "type": ["boolean", "null"]
+        },
+        "reason_codes_match": {
+          "type": ["boolean", "null"]
+        },
+        "audit_trace_digest_match": {
+          "type": ["boolean", "null"]
+        },
+        "run_id_match": {
+          "type": ["boolean", "null"]
+        },
+        "all_match": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

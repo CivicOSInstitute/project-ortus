@@ -1,0 +1,65 @@
+# ops/runtime/Dockerfile.api
+# Multi-stage build for ortus-api service image.
+# Produces a read-only, non-root image with explicit runtime contract.
+
+# ── Stage 1: build (optional — add native deps here if needed) ──────────────
+FROM python:3.11-slim AS build
+
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python deps only (no src yet)
+COPY src/requirements.txt /tmp/requirements.txt
+RUN pip install --prefix=/install --no-cache-dir -r /tmp/requirements.txt \
+    2>/dev/null || true
+
+# ── Stage 2: runtime image ─────────────────────────────────────────────────
+FROM python:3.11-slim AS runtime
+
+# Labels
+LABEL org.opencontainers.image.title="ORTUS API"
+LABEL org.opencontainers.image.description="ORTUS reasoning and review API with auth governance"
+LABEL org.opencontainers.image.source="https://github.com/civicos/ortus"
+LABEL org.opencontainers.image.documentation="https://github.com/civicos/ortus#readme"
+
+# Security: run as non-root
+RUN groupadd --gid=20000 ortus \
+    && useradd  --uid=20000 --gid=ortus --shell=/usr/sbin/nologin --home=/var/empty ortus
+
+WORKDIR /app
+
+# Install runtime Python deps
+COPY src/requirements.txt /tmp/requirements.txt
+RUN pip install --prefix=/install --no-cache-dir -r /tmp/requirements.txt \
+    2>/dev/null || true
+
+# Copy only the runtime surface — no test code, no synthetic citizens
+COPY src/                      /app/src/
+COPY schemas/                  /app/schemas/
+COPY artifacts/e3_ledger/       /app/artifacts/e3_ledger/
+COPY artifacts/F4/              /app/artifacts/F4/
+
+# Set PYTHONPATH so 'src' package imports resolve
+ENV PYTHONPATH=/app
+
+# Drop privileges
+USER ortus
+
+# Default env — all can be overridden at container start
+ENV ORTUS_HOST=127.0.0.1
+ENV ORTUS_PORT=8877
+ENV ORTUS_STRICT_MODE=0
+ENV ORTUS_LOG_LEVEL=INFO
+
+# FastAPI + uvicorn entrypoint
+# PYTHONPATH must include /app so 'src.api_server' resolves.
+ENTRYPOINT ["python3", "-m", "uvicorn"]
+CMD ["src.api_server:app", "--host", "127.0.0.1", "--port", "8877"]
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=10s \
+    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8877/health')"
+
+EXPOSE 8877

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/api/replay_check_request.schema.json",
+  "title": "Replay Check — Request",
+  "version": "1.0.0",
+  "description": "Inbound payload for the deterministic replay check endpoint. Runs the same payload N times and compares verdict, reason_codes, and digest parity across all runs.",
+  "type": "object",
+  "required": ["payload", "runs"],
+  "properties": {
+    "payload": {
+      "type": "object",
+      "description": "Arbitrary JSON payload to replay. Forwarded verbatim to the target endpoint each run."
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 1000,
+      "description": "Number of replay runs to execute. Must be between 2 and 1000."
+    },
+    "endpoint": {
+      "type": ["string", "null"],
+      "default": "/reason",
+      "description": "API endpoint path to target for each replay run. Defaults to /reason."
+    },
+    "provider": {
+      "type": ["string", "null"],
+      "description": "Optional provider hint forwarded to the reasoning endpoint (e.g., 'mock', 'local')."
+    }
+  },
+  "additionalProperties": false
+}

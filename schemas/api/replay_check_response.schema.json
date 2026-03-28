@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/api/replay_check_response.schema.json",
+  "title": "Replay Check — Success Response (200)",
+  "version": "1.0.0",
+  "description": "Success response for the deterministic replay check endpoint. Contains per-run digests and parity verdict.",
+  "type": "object",
+  "required": ["request_id", "runs_requested", "runs_completed", "parity", "runs"],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "description": "Request correlation identifier propagated from the inbound X-Request-ID header."
+    },
+    "runs_requested": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "runs_completed": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "parity": {
+      "type": "object",
+      "required": ["verdict_parity", "reason_codes_parity", "digest_parity", "consistent"],
+      "properties": {
+        "verdict_parity": {
+          "type": "boolean",
+          "description": "True when all runs produced the same verdict status."
+        },
+        "reason_codes_parity": {
+          "type": "boolean",
+          "description": "True when all runs produced identical reason_codes arrays (order-sensitive)."
+        },
+        "digest_parity": {
+          "type": "boolean",
+          "description": "True when all runs produced the same SHA-256 digest of the response body."
+        },
+        "consistent": {
+          "type": "boolean",
+          "description": "True when all three parity checks pass. Equivalent to deterministic output."
+        }
+      },
+      "additionalProperties": false
+    },
+    "runs": {
+      "type": "array",
+      "description": "Per-run results in execution order.",
+      "items": {
+        "type": "object",
+        "required": ["run_index", "response_digest", "verdict_status", "reason_codes"],
+        "properties": {
+          "run_index": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Zero-based run index."
+          },
+          "response_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 hex digest of the canonical JSON of the response body."
+          },
+          "verdict_status": {
+            "type": ["string", "null"],
+            "enum": ["accept", "reject", "needs_review", null]
+          },
+          "reason_codes": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "duration_ms": {
+            "type": ["integer", "null"],
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "target_endpoint": {
+      "type": ["string", "null"]
+    }
+  },
+  "additionalProperties": false
+}

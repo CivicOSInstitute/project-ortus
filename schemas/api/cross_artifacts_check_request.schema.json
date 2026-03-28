@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/api/cross_artifacts_check_request.schema.json",
+  "title": "Cross-Artifact Consistency Check — Request",
+  "version": "1.0.0",
+  "description": "Inbound payload for the cross-artifact consistency check endpoint. Validates a candidate artifact against the PRAESIDIUM contract and optionally against an expected prior result (verdict/reason/digest).",
+  "type": "object",
+  "properties": {
+    "artifact": {
+      "type": ["object", "null"],
+      "description": "The primary artifact to validate. For a PRAESIDIUM run this is the summary artifact."
+    },
+    "audit_trace_artifact": {
+      "type": ["object", "null"],
+      "description": "Linked audit trace artifact. Cross-checked against artifact.audit_trace_digest when supplied."
+    },
+    "expected": {
+      "type": ["object", "null"],
+      "description": "Optional expected prior result. When supplied, the endpoint additionally checks that the candidate artifact's verdict and digest match the expected values.",
+      "properties": {
+        "verdict_status": {
+          "type": ["string", "null"],
+          "enum": ["accept", "reject", "needs_review", null]
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "audit_trace_digest": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "run_id": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{8}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "validator": {
+      "type": ["string", "null"],
+      "enum": ["praesidium", "drk", null],
+      "default": "praesidium",
+      "description": "Which validator to apply. 'praesidium' uses the PRAESIDIUM contract validator; 'drk' uses the DRK verdict validator."
+    }
+  },
+  "additionalProperties": false
+}

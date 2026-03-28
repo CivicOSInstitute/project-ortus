@@ -1,53 +1,29 @@
-# O.R.T.U.S — Ontological Rules Translation & Utility System
+# ORTUS: Ontological Rules Translation and Utility System
 
-Public repository for the CivicOS Institute NSF-track build of O.R.T.U.S.
+## What it is
 
-O.R.T.U.S is a deterministic governance reasoning system with a built-in accountability architecture (**PRAESIDIUM**). It ships as a full stack: law-as-code compiler, synthetic citizen simulation, DRK engine (neuro-symbolic deterministic reasoning), integration gate, immutable evidence ledger, and operator controls.
+ORTUS is a deterministic governance reasoning system with a built-in accountability architecture called PRAESIDIUM. It ships as a full stack: law-as-code compiler, synthetic citizen simulation, DRK engine (neuro-symbolic deterministic reasoning kernel), E4 Integration Gate, and E3 Evidence Ledger.
 
-## Architecture (current state)
+## Why it matters
 
-### 1) Law-as-Code Compiler
-- Ingests legal/policy source material
-- Normalizes and compiles source clauses into executable rule artifacts
-- Preserves provenance links from output rules back to source clauses
+Automated governance decisions must be explainable, reproducible, and auditable. ORTUS enforces these properties by design. Every decision carries a reason code, a deterministic trace, and a tamper-evident evidence chain. Nothing ships without passing a deny-by-default gate.
 
-### 2) Synthetic Citizen System
-- Deterministic cohort and scenario generation by seed
-- Behavioral adapters constrained by law/code rules
-- Evidence manifests for reproducible stress and replay workflows
+## What is novel
 
-### 3) DRK Engine (Neuro-Symbolic Deterministic Kernel)
-- Staged deterministic pipeline (canonicalization → contract/quality/policy checks → provenance → verdict)
-- Explicit reason codes (`accept`, `reject`, `needs_review`)
-- Replay parity as a first-class requirement
+1. **DRK engine.** A neuro-symbolic pipeline that produces replayable verdicts with explicit reason codes (`accept`, `reject`, `needs_review`). Replay parity is a first-class requirement, not an afterthought.
+2. **PRAESIDIUM accountability.** Five engines (TRM, EVE, POE, CCE, ALE) mapped directly into DRK execution, gate control, and ledger storage. Accountability is built in, not bolted on.
+3. **E4 Integration Gate and E3 Evidence Ledger.** A deny-by-default boundary control paired with an immutable artifact path. Cross-artifact consistency checks tie summaries, traces, gate verdicts, and ledger references together.
 
-### 4) PRAESIDIUM Accountability Architecture
-- ORTUS-native accountability mode (not a separate layer)
-- Five-engine framing (TRM/EVE/POE/CCE/ALE) mapped to DRK + gate + ledger
-- Produces tamper-evident trace/evidence/audit outputs for governance review
+## How it is verified
 
-### 5) Integration + Evidence Boundary
-- **E4 Integration Gate**: deny-by-default boundary control
-- **E3 Evidence Ledger**: immutable artifact path + digest linkage
-- Cross-artifact consistency checks for summary, trace, gate verdict, and ledger references
-
-## Build workflow (current)
-
-1. **Build** implementation + contracts (`src/`, `schemas/`)
-2. **Validate** with strict gates (schema, declaration, preflight, tests)
-3. **Verify** deterministic replay and smoke harnesses
-4. **Document** runbook/readiness/proof artifacts
-5. **Release** with tagged evidence and gate results
-
-### Tight-gate commands
 ```bash
-# full suite
+# full test suite
 PYTHONPATH=src pytest tests/ -q --tb=short
 
 # declaration completeness
 PYTHONPATH=src python3 artifacts/F4/validate_declaration.py
 
-# repo hygiene / cleanliness
+# repo hygiene
 PYTHONPATH=src python3 automation/nsf_preflight.py --strict
 
 # PRAESIDIUM smoke gate
@@ -57,27 +33,45 @@ python3 scripts/p1_praesidium_smoke.py
 python3 scripts/check_platform.py
 ```
 
-## MVP operator path
-- Value proposition: `docs/PRAESIDIUM_ORTUS_VALUE_PROPOSITION.md`
+The build workflow follows a strict sequence: build, validate, verify, document, release. No release proceeds without green gate evidence.
+
+## Architecture (summary)
+
+| Layer | Purpose | Key References |
+|---|---|---|
+| Law-as-Code Compiler | Ingest legal/policy text, compile to executable rules, preserve provenance | `src/rule_compiler.py`, `src/compiler_to_drk_bridge.py` |
+| Synthetic Citizen System | Deterministic cohort/scenario generation, behavior constraints, evidence manifests | `src/c2_scenario_generator.py`, `src/c3_behavior_adapter.py` |
+| DRK Engine | Staged deterministic pipeline, reason codes, replay parity | `src/drk_pipeline.py`, `src/drk_validator.py` |
+| PRAESIDIUM | Five-engine accountability mapped to DRK + gate + ledger | `src/praesidium_cli/`, `src/praesidium_contract.py` |
+| E4 Integration Gate | Deny-by-default boundary control | `src/e4_integration_gate.py` |
+| E3 Evidence Ledger | Immutable artifact path and digest linkage | `src/e3_ledger/` |
+
+## Key documents
+
 - System architecture: `docs/SYSTEM_ARCHITECTURE.md`
-- Runbook: `docs/PRAESIDIUM_MVP_RUNBOOK.md`
+- Project charter: `docs/PROJECT_CHARTER.md`
+- Value proposition: `docs/PRAESIDIUM_ORTUS_VALUE_PROPOSITION.md`
+- MVP runbook: `docs/PRAESIDIUM_MVP_RUNBOOK.md`
 - Operator controls: `docs/F3_OPERATOR_RUNBOOK.md`
 - Readiness artifact: `artifacts/PRAESIDIUM_MVP_READY.md`
 
 ## Repository structure
-- `src/` — core modules (DRK, compiler bridge, citizens, gates, ledger, PRAESIDIUM CLI)
-- `schemas/` — machine contracts
-- `tests/` — unit/integration/smoke/consistency coverage
-- `docs/` — architecture, governance, runbooks
-- `artifacts/` — declarations, readiness evidence, generated outputs
-- `automation/` — preflight and helper tooling
-- `scripts/` — operational smoke and health scripts
+
+- `src/` - core modules (DRK, compiler bridge, citizens, gates, ledger, PRAESIDIUM CLI)
+- `schemas/` - machine contracts
+- `tests/` - unit, integration, smoke, and consistency coverage
+- `docs/` - architecture, governance, runbooks
+- `artifacts/` - declarations, readiness evidence, generated outputs
+- `automation/` - preflight and helper tooling
+- `scripts/` - operational smoke and health scripts
 
 ## Governance posture
-- Deterministic by default
-- Fail-safe by default
-- Evidence-bound outputs
-- Auditability as a required output, not an optional add-on
 
-## License / security
+- Deterministic by default.
+- Fail-safe by default.
+- Evidence-bound outputs.
+- Auditability is a required output, not an optional add-on.
+
+## License and security
+
 See `LICENSE`, `SECURITY.md`, and `CONTRIBUTING.md`.

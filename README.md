@@ -1,167 +1,77 @@
-# Project Ortus
+# ORTUS: Ontological Rules Translation and Utility System
 
-[![CI](https://github.com/CivicOSInstitute/project-ortus/actions/workflows/ci.yml/badge.svg)](https://github.com/CivicOSInstitute/project-ortus/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+## What it is
 
-> **Deterministic governance infrastructure for civic institutions.**
+ORTUS is a deterministic governance reasoning system with a built-in accountability architecture called PRAESIDIUM. It ships as a full stack: law-as-code compiler, synthetic citizen simulation, DRK engine (neuro-symbolic deterministic reasoning kernel), E4 Integration Gate, and E3 Evidence Ledger.
 
-Project Ortus closes the gap between legal/policy intent and safe operational implementation by combining deterministic reasoning, structured governance, documentation discipline, change control, rollback readiness, and long-horizon institutional memory into one coherent open-source architecture.
+## Why it matters
 
----
+Automated governance decisions must be explainable, reproducible, and auditable. ORTUS enforces these properties by design. Every decision carries a reason code, a deterministic trace, and a tamper-evident evidence chain. Nothing ships without passing a deny-by-default gate.
 
-## What is Ortus?
+## What is novel
 
-At the center of the Ortus Core System is a **Deterministic Reasoning Kernel (DRK)** that acts as the gatekeeper for validation, traceability, readiness control, and governed deployment across government services and departments.
+1. **DRK engine.** A neuro-symbolic pipeline that produces replayable verdicts with explicit reason codes (`accept`, `reject`, `needs_review`). Replay parity is a first-class requirement, not an afterthought.
+2. **PRAESIDIUM accountability.** Five engines (TRM, EVE, POE, CCE, ALE) mapped directly into DRK execution, gate control, and ledger storage. Accountability is built in, not bolted on.
+3. **E4 Integration Gate and E3 Evidence Ledger.** A deny-by-default boundary control paired with an immutable artifact path. Cross-artifact consistency checks tie summaries, traces, gate verdicts, and ledger references together.
 
-### Core Components
-
-| Component | Purpose | Status |
-|-----------|---------|--------|
-| **DRK Engine** | Deterministic reasoning kernel | 🚧 In Development |
-| **Law-as-Code Compiler** | Translate legal/policy to computable rules | 🚧 In Development |
-| **Synthetic Citizen Layer** | Simulation and validation environment | 🚧 In Development |
-| **Governance Controls** | Promotion, readiness, and rollback management | 🚧 In Development |
-| **Service Integration** | Connect to CivicOS ecosystem modules | 📋 Planned |
-
----
-
-## Architecture
-
-```
-Source Law / Policy / Procedure / Administrative Logic
-                     ↓
-     Format-Agnostic Intake and Normalization
-                     ↓
-             Law-as-Code Compiler
-                     ↓
-    Compiled Rule Database / Registry / Graph
-                     ↓
-           Synthetic Citizen Layer
-                     ↓
-             Ortus Core System
-                     ↓
-    Deterministic Reasoning Kernel (DRK)
-                     ↓
-Governance, Readiness, and Promotion Controls
-                     ↓
-         Service Integration Layer
-                     ↓
-         CivicOS Ecosystem Modules
-                     ↓
-  Government Services / Departments / Agencies
-```
-
----
-
-## Operating Principles
-
-- **Determinism before discretion**
-- **Transparency as architecture, not decoration**
-- **Documentation before scale**
-- **Controlled deployment over improvisation**
-- **Rollback readiness before operational trust**
-- **Auditability over hand-waving**
-- **Institutional memory over founder dependency**
-
----
-
-## Quick Start
-
-### Prerequisites
-- Python 3.10+
-- Docker (for local development)
-- Git
-
-### Installation
+## How it is verified
 
 ```bash
-# Clone the repository
-git clone https://github.com/CivicOSInstitute/project-ortus.git
-cd project-ortus
+# full test suite
+PYTHONPATH=src pytest tests/ -q --tb=short
 
-# Install dependencies
-pip install -r requirements.txt
+# declaration completeness
+PYTHONPATH=src python3 artifacts/F4/validate_declaration.py
 
-# Run tests
-pytest tests/ -v
+# repo hygiene
+PYTHONPATH=src python3 automation/preflight.py --strict
 
-# Start local development environment
-docker-compose up -d
+# PRAESIDIUM smoke gate
+python3 scripts/p1_praesidium_smoke.py
+
+# platform checks
+python3 scripts/check_platform.py
 ```
 
-### Usage
+The build workflow follows a strict sequence: build, validate, verify, document, release. No release proceeds without green gate evidence.
 
-```python
-from ortus.core import DRKEngine
+## Architecture (summary)
 
-# Initialize the Deterministic Reasoning Kernel
-drk = DRKEngine()
+| Layer | Purpose | Key References |
+|---|---|---|
+| Law-as-Code Compiler | Ingest legal/policy text, compile to executable rules, preserve provenance | `src/rule_compiler.py`, `src/compiler_to_drk_bridge.py` |
+| Synthetic Citizen System | Deterministic cohort/scenario generation, behavior constraints, evidence manifests | `src/c2_scenario_generator.py`, `src/c3_behavior_adapter.py` |
+| DRK Engine | Staged deterministic pipeline, reason codes, replay parity | `src/drk_pipeline.py`, `src/drk_validator.py` |
+| PRAESIDIUM | Five-engine accountability mapped to DRK + gate + ledger | `src/praesidium_cli/`, `src/praesidium_contract.py` |
+| E4 Integration Gate | Deny-by-default boundary control | `src/e4_integration_gate.py` |
+| E3 Evidence Ledger | Immutable artifact path and digest linkage | `src/e3_ledger/` |
 
-# Process a rule through the kernel
-result = drk.reason(
-    rule_id="eligibility_check_v1",
-    context={"income": 45000, "household_size": 3}
-)
-```
+## Key documents
 
----
+- System architecture: `docs/SYSTEM_ARCHITECTURE.md`
+- Project charter: `docs/PROJECT_CHARTER.md`
+- Value proposition: `docs/PRAESIDIUM_ORTUS_VALUE_PROPOSITION.md`
+- MVP runbook: `docs/PRAESIDIUM_MVP_RUNBOOK.md`
+- Operator controls: `docs/F3_OPERATOR_RUNBOOK.md`
+- Readiness artifact: `artifacts/PRAESIDIUM_MVP_READY.md`
 
-## Documentation
+## Repository structure
 
-- **[White Paper](docs/Whitepaper.md)** — Full architecture and design principles
-- **[Governing Draft](docs/Governing_Draft.md)** — Governance framework and controls
-- **[14-Day Roadmap](docs/ORTUS_14_DAY_ROADMAP.md)** — Development timeline
-- **[Contributing](CONTRIBUTING.md)** — How to contribute
-- **[Security](SECURITY.md)** — Security policy and vulnerability reporting
+- `src/` - core modules (DRK, compiler bridge, citizens, gates, ledger, PRAESIDIUM CLI)
+- `schemas/` - machine contracts
+- `tests/` - unit, integration, smoke, and consistency coverage
+- `docs/` - architecture, governance, runbooks
+- `artifacts/` - declarations, readiness evidence, generated outputs
+- `automation/` - preflight and helper tooling
+- `scripts/` - operational smoke and health scripts
 
----
+## Governance posture
 
-## Project Status
+- Deterministic by default.
+- Fail-safe by default.
+- Evidence-bound outputs.
+- Auditability is a required output, not an optional add-on.
 
-**Current Phase:** Core Architecture (Days 4-6 of 14-Day Roadmap)
+## License and security
 
-Recent updates:
-- ✅ Foundation: Legal, docs, governance established
-- ✅ Architecture: System design and schemas defined
-- 🚧 DRK Engine: Deterministic reasoning kernel in development
-- 📋 Synthetic Citizen: Simulation layer planned
-- 📋 Governance Controls: Promotion and readiness controls planned
-
----
-
-## Daily Development
-
-This repository is under active development. Key artifacts are produced daily:
-
-- **Governance artifacts** — Compliance and audit documentation
-- **Core modules** — DRK Engine, Compiler, Synthetic Citizen implementations
-- **Validation artifacts** — Test results, simulation traces, quality reports
-- **Integration artifacts** — API contracts, service integration specs
-
-See [automation/](automation/) for daily artifact generation workflows.
-
----
-
-## Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-All contributors must adhere to our [Code of Conduct](CODE_OF_CONDUCT.md).
-
----
-
-## License
-
-Project Ortus is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
-
----
-
-## Contact
-
-- **Project Lead:** CivicOS Institute
-- **Security Issues:** See [SECURITY.md](SECURITY.md)
-- **General Inquiries:** Open a GitHub Discussion
-
----
-
-*Last updated: 2026-03-18*
+See `LICENSE`, `SECURITY.md`, and `CONTRIBUTING.md`.

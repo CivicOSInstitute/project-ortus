@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/d4_stress_bundle.schema.json",
+  "title": "D4 Stress Evidence Bundle",
+  "version": "1.0.0",
+  "description": "Per-run evidence bundle for stress harness runs. Records config, seeds, scenario definitions, results, failures, and cryptographic signatures/hashes for reproducibility and audit.",
+  "type": "object",
+  "required": [
+    "bundle_id",
+    "schema_version",
+    "stage",
+    "created_at",
+    "seed",
+    "config_snapshot",
+    "scenario_definitions",
+    "scenario_results",
+    "failures",
+    "bundle_signature",
+    "replay_reference",
+    "run_summary"
+  ],
+  "properties": {
+    "bundle_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{12}$",
+      "description": "Short 12-char hex bundle identifier derived from run content."
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of this schema."
+    },
+    "stage": {
+      "type": "string",
+      "const": "D4",
+      "description": "Ortus stage that produced this bundle."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of bundle creation."
+    },
+    "seed": {
+      "type": ["integer", "null"],
+      "description": "Integer seed used for deterministic scenario generation. Null if no seed was provided."
+    },
+    "config_snapshot": {
+      "type": "object",
+      "description": "Frozen configuration at time of run.",
+      "required": ["harness_version", "modules_under_test", "scenario_count", "output_dir"],
+      "properties": {
+        "harness_version": {
+          "type": "string",
+          "description": "Version identifier for the stress harness."
+        },
+        "modules_under_test": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Modules exercised by this run."
+        },
+        "scenario_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total scenario count in this run."
+        },
+        "output_dir": {
+          "type": "string",
+          "description": "Output directory path for run artifacts."
+        },
+        "module_filter": {
+          "type": ["string", "null"],
+          "description": "Module filter applied, if any."
+        },
+        "scenario_filter": {
+          "type": ["string", "null"],
+          "description": "Scenario filter applied, if any."
+        }
+      },
+      "additionalProperties": false
+    },
+    "scenario_definitions": {
+      "type": "array",
+      "description": "Full scenario definitions used in this run.",
+      "items": {
+        "type": "object",
+        "required": ["id", "module", "description", "expected_failure_class"],
+        "properties": {
+          "id": { "type": "string" },
+          "module": { "type": "string" },
+          "description": { "type": "string" },
+          "expected_failure_class": {
+            "type": ["string", "null"],
+            "description": "Expected failure class string, or null if scenario should pass."
+          },
+          "policy_context": {
+            "type": "object",
+            "description": "Policy context snapshot at scenario definition time."
+          },
+          "artifact": {
+            "type": "object",
+            "description": "Artifact snapshot used by this scenario."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "scenario_results": {
+      "type": "array",
+      "description": "Per-scenario execution results.",
+      "items": {
+        "type": "object",
+        "required": ["scenario_id", "verdict", "failure_class", "duration_ms"],
+        "properties": {
+          "scenario_id": { "type": "string" },
+          "verdict": {
+            "description": "DRK pipeline verdict object or string. Null when no pipeline verdict was produced (e.g. SM scenarios)."
+          },
+          "failure_class": {
+            "type": ["string", "null"],
+            "description": "Observed failure class string, or null if scenario passed."
+          },
+          "duration_ms": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Scenario wall-clock duration in milliseconds."
+          },
+          "unexpected_failure": {
+            "type": "boolean",
+            "description": "True if observed failure did not match expected failure."
+          },
+          "trace_entries": {
+            "type": "integer",
+            "description": "Number of trace entries recorded during scenario execution."
+          },
+          "error_detail": {
+            "type": ["string", "null"],
+            "description": "Error or rejection detail if pipeline/module returned one."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "failures": {
+      "type": "object",
+      "description": "Aggregated failure records by failure class.",
+      "properties": {
+        "by_class": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "count": { "type": "integer", "minimum": 0 },
+              "scenario_ids": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "unexpected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scenario_id": { "type": "string" },
+              "expected": { "type": ["string", "null"] },
+              "actual": { "type": ["string", "null"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "total": { "type": "integer", "minimum": 0 },
+        "unexpected_count": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "bundle_signature": {
+      "type": "object",
+      "description": "Cryptographic signature covering normalized bundle content.",
+      "required": ["sha256", "method"],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 hex digest of canonical JSON representation (sorted keys, no whitespace variation)."
+        },
+        "method": {
+          "type": "string",
+          "const": "SHA-256",
+          "description": "Hashing method used."
+        },
+        "signed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the signature was computed."
+        }
+      },
+      "additionalProperties": false
+    },
+    "replay_reference": {
+      "type": "object",
+      "description": "Minimum information required to reproduce this exact bundle content.",
+      "required": ["seed", "config_snapshot_hash", "harness_version"],
+      "properties": {
+        "seed": {
+          "type": ["integer", "null"],
+          "description": "Same seed as the bundle seed."
+        },
+        "config_snapshot_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the config_snapshot object (deterministic JSON)."
+        },
+        "harness_version": {
+          "type": "string",
+          "description": "Version of the harness module that produced this bundle."
+        },
+        "scenario_definition_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the sorted scenario definitions list."
+        }
+      },
+      "additionalProperties": false
+    },
+    "run_summary": {
+      "type": "object",
+      "description": "Human-readable run summary.",
+      "properties": {
+        "total_scenarios": { "type": "integer" },
+        "passed": { "type": "integer" },
+        "failed": { "type": "integer" },
+        "unexpected_failures": { "type": "integer" },
+        "duration_seconds": { "type": "number" },
+        "run_id": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

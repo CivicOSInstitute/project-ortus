@@ -1,0 +1,27 @@
+{
+  "artifact": "synthetic_citizens_10000_v1",
+  "created_at": "2026-03-26T22:15:58.129591+00:00",
+  "generator": "c2_scenario_generator",
+  "schema": "schemas/citizen_profile.schema.json",
+  "seed_plan": {
+    "common": {
+      "seed": 20260326,
+      "pass_index": 9,
+      "n": 7000
+    },
+    "tail": {
+      "seed": 20260327,
+      "pass_index": 9,
+      "n": 3000
+    }
+  },
+  "counts": {
+    "total": 10000,
+    "common": 7000,
+    "tail": 3000
+  },
+  "sha256_ndjson": "88f6a31b1535e30ee18b38e955e2a38690bdc55c21b0c293533a209ff380d1e1",
+  "files": {
+    "ndjson": "artifacts/synthetic_citizens/synthetic_citizens_10000_v1.ndjson"
+  }
+}

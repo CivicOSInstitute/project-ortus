@@ -1,38 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://project-ortus.example/schemas/governance_packet.schema.json",
-  "title": "GovernancePacket",
+  "$id": "https://ortus.local/schemas/governance_packet.schema.json",
+  "version": "0.1.0",
   "type": "object",
-  "required": ["packet_id", "run_id", "generated_at_utc", "controls", "approvals", "status"],
+  "required": ["day", "artifacts", "security_controls"],
   "properties": {
-    "packet_id": {"type": "string", "pattern": "^gov-[a-z0-9-]+$"},
-    "run_id": {"type": "string"},
-    "generated_at_utc": {"type": "string", "format": "date-time"},
-    "status": {"type": "string", "enum": ["approved", "conditional", "rejected"]},
-    "controls": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["control_id", "name", "result"],
-        "properties": {
-          "control_id": {"type": "string"},
-          "name": {"type": "string"},
-          "result": {"type": "string", "enum": ["pass", "fail", "waived"]},
-          "evidence_ref": {"type": "string"}
-        }
-      }
-    },
-    "approvals": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": ["role", "decision", "timestamp_utc"],
-        "properties": {
-          "role": {"type": "string"},
-          "decision": {"type": "string", "enum": ["approve", "deny", "hold"]},
-          "timestamp_utc": {"type": "string", "format": "date-time"}
-        }
-      }
-    }
-  }
+    "day": {"type": "integer"},
+    "artifacts": {"type": "array", "items": {"type": "string"}},
+    "security_controls": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": false
 }

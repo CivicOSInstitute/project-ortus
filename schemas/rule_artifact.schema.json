@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/rule_artifact.schema.json",
+  "title": "Rule Artifact",
+  "version": "1.0.0",
+  "description": "Executable rule artifact produced by the B2 rule compiler. Each rule carries provenance links back to the source sections that produced it.",
+  "type": "object",
+  "required": ["rule_id", "rule_type", "effect", "source_section", "heading", "statement", "provenance", "version", "status"],
+  "properties": {
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]{8,128}$",
+      "description": "Unique identifier for this rule artifact."
+    },
+    "rule_type": {
+      "type": "string",
+      "description": "Canonical rule type (e.g., 'retention_rule', 'pii_handling_rule', 'access_control_rule')."
+    },
+    "effect": {
+      "type": "string",
+      "enum": ["mandatory", "prohibited", "conditional", "informational"],
+      "description": "Effect type of the rule."
+    },
+    "source_section": {
+      "type": "string",
+      "description": "Section ID from the source document that produced this rule."
+    },
+    "heading": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Section heading from the source."
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Extracted rule statement (truncated to 500 chars)."
+    },
+    "conditions": {
+      "type": "array",
+      "description": "Extracted conditional logic (field + operator + value).",
+      "items": {
+        "type": "object",
+        "required": ["field", "operator", "value"],
+        "properties": {
+          "field":     { "type": "string" },
+          "operator":  { "type": "string", "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "in", "not_in", "contains", "matches_regex"] },
+          "value":     {},
+          "raw_match": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "description": "Pure trigger conditions (no field/operator/value).",
+      "items": {
+        "type": "object",
+        "required": ["type", "trigger"],
+        "properties": {
+          "type":      { "type": "string", "const": "trigger" },
+          "trigger":   { "type": "string" },
+          "raw_match": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "citations": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Citation references found in the rule text."
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Domain tags inherited from source section."
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["source_id", "section_ids", "raw_digest", "normalizer_version", "rule_compiler_version", "compiled_at", "section_fingerprint"],
+      "properties": {
+        "source_id":                { "type": "string" },
+        "section_ids":              { "type": "array", "items": { "type": "string" } },
+        "raw_digest":               { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "normalizer_version":       { "type": "string" },
+        "rule_compiler_version":    { "type": "string" },
+        "compiled_at":              { "type": "string", "format": "date-time" },
+        "section_fingerprint":      { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "version": {
+      "type": "string",
+      "description": "Rule artifact version."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "superseded", "retired"],
+      "description": "Lifecycle status of this rule."
+    }
+  },
+  "additionalProperties": false
+}

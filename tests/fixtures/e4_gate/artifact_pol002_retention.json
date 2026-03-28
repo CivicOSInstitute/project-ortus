@@ -1,0 +1,10 @@
+{
+  "day": 3,
+  "name": "k4_artifact_pol002",
+  "phase": "implementation",
+  "status": "complete",
+  "owner": "k4-smoke",
+  "created_at": "2026-03-27T00:00:00Z",
+  "_artifact_age_days": 730,
+  "notes": "Clean artifact past retention TTL — policy rejects at policy_evaluation (POL002)."
+}

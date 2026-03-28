@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/drk_verdict.schema.json",
+  "title": "DRK Verdict",
+  "version": "1.1.0",
+  "description": "Deterministic Review Kernel verdict contract. Emitted after fixed-stage evaluation of an artifact or artifact batch.",
+  "type": "object",
+  "required": ["review_id", "status", "reason_codes", "emitted_at"],
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+      "description": "Unique identifier for this review pass. Must be deterministic or traceable to artifact version."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["accept", "reject", "needs_review"],
+      "description": "DRK determination: accept (passes all gates), reject (fails one or more gates), needs_review (requires human adjudication)."
+    },
+    "reason_codes": {
+      "description": "Reason codes from the DRK reason code taxonomy. An accept verdict with an empty list is valid (clean pass). Reject/needs_review verdicts require at least one reason code.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{2,6}$"
+          },
+          "minItems": 1,
+          "description": "Non-empty list of reason codes (required for reject/needs_review)."
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]{2,6}$"
+          },
+          "maxItems": 0,
+          "description": "Empty list allowed only for accept verdicts (clean pass — no issues found)."
+        }
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["critical", "major", "minor", "info"],
+      "description": "Highest severity across all applicable reason codes. Defaults to info if not provided."
+    },
+    "category": {
+      "type": "string",
+      "enum": ["schema_violation", "policy_violation", "provenance_gap", "content_quality", "governance", "unknown"],
+      "description": "Primary category of the leading reason code."
+    },
+    "remediation_hint": {
+      "type": "string",
+      "description": "Short, actionable guidance for resolving the verdict. Present when status is reject or needs_review."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "URIs or paths to supporting evidence for this verdict."
+    },
+    "reviewed_artifact_ref": {
+      "type": "string",
+      "description": "Reference to the artifact or artifact batch that was reviewed."
+    },
+    "drk_version": {
+      "type": "string",
+      "description": "Version of the DRK engine that emitted this verdict."
+    },
+    "emitted_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

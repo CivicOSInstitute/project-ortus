@@ -1,0 +1,86 @@
+{
+  "_comment": "C3 rule-type → profile-field relevance map. H11: loaded by _load_rule_type_map() in c3_behavior_adapter.py. Unknown keys are merged with built-in defaults; defaults are NOT clobbered.",
+  "always_relevant": [
+    "general_compliance_rule",
+    "definition_rule",
+    "informational"
+  ],
+  "field_map": {
+    "retention_rule": [
+      "edge_attributes.retention_days",
+      "status"
+    ],
+    "disposal_rule": [
+      "edge_attributes.retention_days",
+      "status"
+    ],
+    "pii_handling_rule": [
+      "government_ids",
+      "contact"
+    ],
+    "consent_rule": [
+      "tags",
+      "demographics",
+      "edge_attributes.enrollment_ids"
+    ],
+    "access_control_rule": [
+      "government_ids",
+      "edge_attributes"
+    ],
+    "encryption_rule": [
+      "contact",
+      "government_ids"
+    ],
+    "reporting_rule": [
+      "tags",
+      "demographics",
+      "edge_attributes"
+    ],
+    "disclosure_rule": [
+      "tags",
+      "contact"
+    ],
+    "breach_response_rule": [
+      "tags",
+      "edge_attributes"
+    ],
+    "incident_rule": [
+      "tags"
+    ],
+    "jurisdiction_rule": [
+      "edge_attributes.jurisdiction_codes",
+      "demographics.nationality"
+    ],
+    "general_compliance_rule": [
+      "tags",
+      "demographics",
+      "edge_attributes"
+    ],
+    "mandatory": [
+      "tags",
+      "demographics",
+      "edge_attributes",
+      "government_ids",
+      "contact"
+    ],
+    "prohibited": [
+      "tags",
+      "demographics",
+      "edge_attributes",
+      "government_ids",
+      "contact"
+    ],
+    "conditional": [
+      "tags",
+      "demographics",
+      "edge_attributes.enrollment_ids"
+    ],
+    "schema": [
+      "tags",
+      "demographics",
+      "edge_attributes",
+      "government_ids",
+      "contact"
+    ]
+  }
+}

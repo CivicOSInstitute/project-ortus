@@ -1,1 +1,0 @@
-Generate/update ORTUS recursive grading summary artifacts under artifacts/grading/. Include extractor/critic/reviser score distributions, unsupported inference deltas, and cycle-limit hit stats. Deterministic schema-compatible output.

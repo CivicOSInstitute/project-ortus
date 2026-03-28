@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/c3_decision.schema.json",
+  "title": "C3 Decision Artifact (DRK-Adapted)",
+  "version": "1.0.0",
+  "description": "DRK-ingestible verdict payload produced by the C3→DRK bridge (I3). Emitted after C3 behavioral evaluation is adapted into the DRK pipeline contract. Serialized form of adapt_to_drk() output.",
+  "type": "object",
+  "required": [
+    "review_id",
+    "status",
+    "reason_codes",
+    "emitted_at",
+    "drk_version"
+  ],
+  "properties": {
+    "review_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Deterministic identifier for this review pass. Maps to the C3 review_id."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["accept", "reject", "needs_review"],
+      "description": "DRK determination mapped from C3Status: compliant→accept, violating→reject, needs_review→needs_review."
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9]{2,6}$"
+      },
+      "minItems": 1,
+      "description": "Non-empty list of DRK-aligned reason codes from the C3 evaluation. Each code must appear in the DRK reason_code_taxonomy."
+    },
+    "severity": {
+      "type": ["string", "null"],
+      "enum": ["critical", "major", "minor", "info", null],
+      "description": "Highest severity across all reason codes. Inferred from taxonomy when not explicitly set on the C3 artifact."
+    },
+    "category": {
+      "type": ["string", "null"],
+      "enum": ["schema_violation", "policy_violation", "provenance_gap", "content_quality", "governance", "unknown", null],
+      "description": "Primary category of the leading reason code. Inferred from taxonomy when not explicitly set."
+    },
+    "remediation_hint": {
+      "type": ["string", "null"],
+      "description": "Short, actionable guidance for resolving the verdict. Derived from the primary reason code's taxonomy entry."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "URIs or paths to supporting evidence referenced in the C3 artifact metadata."
+    },
+    "reviewed_artifact_ref": {
+      "type": "string",
+      "description": "Reference URI to the C3 artifact that was reviewed. Format: c3://adaptation/{adaptation_id} or c3://profile/{profile_id}."
+    },
+    "drk_version": {
+      "type": "string",
+      "description": "Target DRK schema version for ingestibility. Must be >=1.0.0 per DRK pipeline contract."
+    },
+    "emitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of when the C3 artifact was adapted. Defaults to current UTC time."
+    }
+  },
+  "additionalProperties": false
+}

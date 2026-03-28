@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/h7_revocation.schema.json",
+  "title": "H7 Revocation Bundle",
+  "description": "Structured revocation artifact for a revoked override record. Produced when an authorized governor revokes a prior override.",
+  "version": "1.0.0",
+  "type": "object",
+  "required": [
+    "bundle_id",
+    "override_id",
+    "reviewed_artifact_ref",
+    "revoked_by",
+    "revocation_reason",
+    "created_at",
+    "status",
+    "schema_version"
+  ],
+  "properties": {
+    "bundle_id": {
+      "type": "string",
+      "pattern": "^rvb_[0-9a-f]{12}$",
+      "description": "Unique revocation bundle identifier."
+    },
+    "override_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ID of the OverrideRecord being revoked."
+    },
+    "reviewed_artifact_ref": {
+      "type": "string",
+      "description": "Artifact reference from the original override record."
+    },
+    "revoked_by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identity of the authorized revoker (governance approver)."
+    },
+    "revocation_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable justification for revocation."
+    },
+    "revocation_code": {
+      "type": "string",
+      "default": "RV1",
+      "description": "Reason code for revocation. Default: RV1."
+    },
+    "original_override_fingerprint": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 fingerprint of the original override record at revocation time."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC timestamp of revocation creation."
+    },
+    "expires_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Optional ISO-8601 UTC expiry timestamp. Null = permanent revocation."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["revoked", "active", "expired"],
+      "description": "Current revocation status."
+    },
+    "schema_version": {
+      "type": "string",
+      "default": "1.0.0",
+      "description": "Schema version string."
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Arbitrary additional structured metadata."
+    }
+  }
+}

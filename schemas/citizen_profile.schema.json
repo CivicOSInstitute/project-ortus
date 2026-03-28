@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/citizen_profile.schema.json",
+  "title": "Synthetic Citizen Profile",
+  "version": "1.1.0",
+  "description": "Versioned contract schema for synthetic citizen profile records used in civic tech governance testing and DRK evaluation. Synthetic-only: no real PII.",
+  "type": "object",
+  "required": ["profile_id", "schema_version", "synthetic", "created_at"],
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+      "description": "UUID v4 identifier for this profile record."
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of the schema this record conforms to (e.g. 1.0.0)."
+    },
+    "synthetic": {
+      "type": "boolean",
+      "const": true,
+      "description": "Must be true. Records must be explicitly marked synthetic. No real PII."
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp when this profile record was created."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp when this profile record was last modified."
+    },
+    "profile_name": {
+      "type": "object",
+      "description": "Synthetic name components.",
+      "required": ["given", "family"],
+      "properties": {
+        "given": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "First/given name."
+        },
+        "family": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Last/family name."
+        },
+        "middle": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "maxItems": 5,
+          "description": "Optional middle name(s)."
+        },
+        "suffix": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "Name suffix (e.g. Jr., III)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "demographics": {
+      "type": "object",
+      "description": "Demographic attributes.",
+      "properties": {
+        "date_of_birth": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of birth in YYYY-MM-DD format."
+        },
+        "age_group": {
+          "type": "string",
+          "enum": ["under_18", "18_24", "25_34", "35_44", "45_54", "55_64", "65_74", "75_plus"],
+          "description": "Age bracket derived from date_of_birth."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["male", "female", "non-binary", "prefer_not_to_say", "other"],
+          "description": "Self-reported gender."
+        },
+        "nationality": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nationality or citizenship."
+        },
+        "preferred_language": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+          "description": "BCP-47 language tag (e.g. en, en-US)."
+        },
+        "occupation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Occupation or profession."
+        }
+      },
+      "additionalProperties": false
+    },
+    "contact": {
+      "type": "object",
+      "description": "Contact information. All values must be synthetic and plausible.",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Synthetic email address."
+        },
+        "phone": {
+          "type": "object",
+          "description": "Phone number(s).",
+          "properties": {
+            "mobile": {
+              "type": "string",
+              "pattern": "^\\+?[1-9]\\d{6,14}$",
+              "description": "E.164-ish mobile number."
+            },
+            "landline": {
+              "type": "string",
+              "pattern": "^\\+?[1-9]\\d{6,14}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        }
+      },
+      "additionalProperties": false
+    },
+    "government_ids": {
+      "type": "object",
+      "description": "Government identifiers. Must follow masking rules.",
+      "required": ["national_id"],
+      "properties": {
+        "national_id": {
+          "type": "object",
+          "required": ["value", "masked", "id_type"],
+          "properties": {
+            "id_type": {
+              "type": "string",
+              "enum": ["ssn", "nin", "drivers_license", "passport", "voter_id", "other"]
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Full or partially masked value."
+            },
+            "masked": {
+              "type": "boolean",
+              "description": "True if the value field is masked (last 4 only shown)."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "edge_attributes": {
+      "type": "object",
+      "description": "Graph edge attributes modelling relationships to other profiles or entities.",
+      "properties": {
+        "household_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
+          "description": "UUID of the household unit this profile belongs to."
+        },
+        "relationship_to_head": {
+          "type": "string",
+          "enum": ["head", "spouse", "child", "parent", "sibling", "other_dependent", "non_related"],
+          "description": "Relationship of this profile to the household head."
+        },
+        "linked_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+          },
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "UUIDs of related individual profiles."
+        },
+        "enrollment_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Program/enrollment IDs this profile is associated with."
+        },
+        "jurisdiction_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}(-[A-Z0-9]{2,6})?$"
+          },
+          "maxItems": 20,
+          "uniqueItems": true,
+          "description": "ISO 3166-2 jurisdiction codes (e.g. US-CA, GB-ENG)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 50 },
+      "maxItems": 50,
+      "uniqueItems": true,
+      "description": "Arbitrary classification tags."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["active", "inactive", "archived", "redacted"],
+      "description": "Record lifecycle status."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "address": {
+      "type": "object",
+      "description": "Postal address.",
+      "properties": {
+        "street_line1": { "type": "string", "maxLength": 200 },
+        "street_line2": { "type": "string", "maxLength": 200 },
+        "city": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 100 },
+        "postal_code": { "type": "string", "maxLength": 20 },
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2 country code."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

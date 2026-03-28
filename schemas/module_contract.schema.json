@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortus.local/schemas/module_contract.schema.json",
+  "version": "0.1.0",
+  "title": "Ortus Module Contract",
+  "type": "object",
+  "required": ["module", "inputs", "outputs", "error_modes", "observability"],
+  "properties": {
+    "module": { "type": "string" },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "required"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string" },
+          "required": { "type": "boolean" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "error_modes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "observability": {
+      "type": "object",
+      "required": ["logs", "metrics", "traces"],
+      "properties": {
+        "logs": { "type": "boolean" },
+        "metrics": { "type": "boolean" },
+        "traces": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

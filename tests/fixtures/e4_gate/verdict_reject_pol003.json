@@ -1,0 +1,6 @@
+{
+  "status": "reject",
+  "reason_codes": ["POL003"],
+  "review_id": "k4_003_reject_pol003",
+  "emitted_at": "2026-03-27T00:00:00Z"
+}

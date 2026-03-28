@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Core Test Console — Ortus</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #21253a;
+      --border: #2e3347;
+      --text: #e2e4ed;
+      --muted: #7c8099;
+      --green: #2dd4a8;
+      --amber: #f5a623;
+      --red: #f56565;
+      --blue: #60a5fa;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .global-flags {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .flag-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .flag-item input[type="checkbox"] {
+      accent-color: var(--green);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+    }
+    .flag-label { font-weight: 500; }
+    .flag-desc { font-size: 11px; color: var(--muted); }
+
+    /* ── Main layout ── */
+    main {
+      flex: 1;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ── Section cards ── */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .section-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .section-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      line-height: 1.5;
+    }
+    .section-badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .badge-idle    { background: rgba(124,128,153,0.15); color: var(--muted); }
+    .badge-running { background: rgba(96,165,250,0.15);  color: var(--blue); }
+    .badge-pass    { background: rgba(45,212,168,0.15);  color: var(--green); }
+    .badge-fail    { background: rgba(245,101,101,0.15);  color: var(--red); }
+    .badge-warn    { background: rgba(245,166,35,0.15);   color: var(--amber); }
+
+    .section-body {
+      padding: 18px 20px;
+    }
+
+    /* ── Controls row ── */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .controls-row label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .controls-row input[type="text"],
+    .controls-row input[type="number"],
+    .controls-row select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12px;
+      padding: 5px 10px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .controls-row input[type="text"]:focus,
+    .controls-row input[type="number"]:focus,
+    .controls-row select:focus {
+      border-color: var(--blue);
+    }
+    .controls-row input[type="text"] { min-width: 160px; }
+
+    /* ── Section flags ── */
+    .section-flags {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .sflag {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .sflag input[type="checkbox"] { accent-color: var(--green); width: 13px; height: 13px; cursor: pointer; }
+    .sflag .sflag-label { color: var(--text); }
+    .sflag .sflag-desc { font-size: 11px; color: var(--muted); }
+
+    /* ── Run button ── */
+    .run-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 18px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .run-btn:hover:not(:disabled) { background: var(--border); border-color: var(--muted); }
+    .run-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .run-btn.running { color: var(--blue); border-color: rgba(96,165,250,0.4); }
+
+    /* ── Request-id display ── */
+    .req-id-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .req-id-label { font-weight: 500; }
+    .req-id-value {
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Consolas, monospace;
+      color: var(--blue);
+      font-size: 11px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    /* ── Response panel ── */
+    .response-panel {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .response-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .response-body {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      min-height: 60px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.7;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .response-body.resp-pass { border-color: rgba(45,212,168,0.3); }
+    .response-body.resp-fail { border-color: rgba(245,101,101,0.3); }
+    .response-body.resp-warn { border-color: rgba(245,166,35,0.3); }
+    .response-body.resp-empty { color: var(--muted); font-style: italic; font-family: var(--font); }
+
+    .json-key   { color: #7dd3fc; }
+    .json-str   { color: #86efac; }
+    .json-num   { color: #fcd34d; }
+    .json-bool  { color: #c4b5fd; }
+    .json-null  { color: var(--muted); }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 12px 28px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* ── Error inline ── */
+    .error-inline {
+      background: rgba(245,101,101,0.1);
+      border: 1px solid rgba(245,101,101,0.25);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--red);
+      margin-top: 10px;
+    }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 12px; height: 12px;
+      border: 2px solid rgba(96,165,250,0.3);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Core Test Console</h1>
+  <div class="header-controls">
+    <div class="global-flags">
+      <div class="flag-item" title="When enabled, no actual state changes are made">
+        <input type="checkbox" id="g-dry-run" checked />
+        <span class="flag-label">Dry Run</span>
+        <span class="flag-desc">(safe — no side effects)</span>
+      </div>
+      <div class="flag-item" title="When enabled, violations halt immediately rather than logging only">
+        <input type="checkbox" id="g-strict-mode" />
+        <span class="flag-label">Strict Mode</span>
+        <span class="flag-desc">(halt on first violation)</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── Section 1: Diagnostics Run ── -->
+  <div class="section-card" id="sec-diag">
+    <div class="section-header">
+      <div>
+        <div class="section-title">1 · Diagnostics Run</div>
+        <div class="section-desc">Run model provider diagnostics. Checks availability, latency, and basic connectivity for all configured providers.</div>
+      </div>
+      <span class="section-badge badge-idle" id="badge-diag">IDLE</span>
+    </div>
+    <div class="section-body">
+      <div class="controls-row">
+        <label for="diag-timeout">Timeout (ms):</label>
+        <input type="number" id="diag-timeout" value="5000" min="500" max="60000" step="500" />
+        <label for="diag-target">Target provider (optional):</label>
+        <input type="text" id="diag-target" placeholder="All providers" />
+      </div>
+      <div class="req-id-row" id="reqid-diag" style="display:none">
+        <span class="req-id-label">Request ID:</span>
+        <span class="req-id-value" id="reqid-val-diag">—</span>
+      </div>
+      <div style="margin-top:14px">
+        <button class="run-btn" id="btn-diag" onclick="runDiag()">
+          <span>▶ Run Diagnostics</span>
+        </button>
+      </div>
+      <div class="response-panel" id="resp-diag-panel">
+        <div class="response-label">Response</div>
+        <div class="response-body resp-empty" id="resp-diag">Awaiting run…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Section 2: DRK Review Test ── -->
+  <div class="section-card" id="sec-drk">
+    <div class="section-header">
+      <div>
+        <div class="section-title">2 · DRK Review Test</div>
+        <div class="section-desc">Test the DRK (Division of Resource Knowledge) review gate. Submit a payload and verify the DRK approves, modifies, or rejects it with the correct rationale.</div>
+      </div>
+      <span class="section-badge badge-idle" id="badge-drk">IDLE</span>
+    </div>
+    <div class="section-body">
+      <div class="controls-row">
+        <label for="drk-payload">Payload (JSON or plain text):</label>
+      </div>
+      <div style="margin-top:8px">
+        <textarea id="drk-payload" rows="5" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'SF Mono','Fira Code',Consolas,monospace;font-size:12px;padding:12px;resize:vertical;outline:none;line-height:1.6;" placeholder='{"operation":"deploy","resource":"模型-A","environment":"production"}'></textarea>
+      </div>
+      <div class="section-flags">
+        <label class="sflag">
+          <input type="checkbox" id="drk-flag-review" checked />
+          <span class="sflag-label">review_mode</span>
+          <span class="sflag-desc">(return decision + rationale)</span>
+        </label>
+        <label class="sflag">
+          <input type="checkbox" id="drk-flag-blocking" />
+          <span class="sflag-label">blocking</span>
+          <span class="sflag-desc">(halt if rejected)</span>
+        </label>
+      </div>
+      <div class="req-id-row" id="reqid-drk" style="display:none">
+        <span class="req-id-label">Request ID:</span>
+        <span class="req-id-value" id="reqid-val-drk">—</span>
+      </div>
+      <div style="margin-top:14px">
+        <button class="run-btn" id="btn-drk" onclick="runDrk()">
+          <span>▶ Run DRK Review</span>
+        </button>
+      </div>
+      <div class="response-panel" id="resp-drk-panel">
+        <div class="response-label">Response</div>
+        <div class="response-body resp-empty" id="resp-drk">Awaiting run…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Section 3: PRAESIDIUM Run Test ── -->
+  <div class="section-card" id="sec-praesidium">
+    <div class="section-header">
+      <div>
+        <div class="section-title">3 · PRAESIDIUM Run Test</div>
+        <div class="section-desc">Trigger a full PRAESIDIUM accountability run against a target scope. Enumerates principals, maps obligations, evaluates evidence, and produces a compliance verdict.</div>
+      </div>
+      <span class="section-badge badge-idle" id="badge-praesidium">IDLE</span>
+    </div>
+    <div class="section-body">
+      <div class="controls-row">
+        <label for="praes-scope">Scope / target:</label>
+        <input type="text" id="praes-scope" placeholder="e.g. org://civicos/main, env://production" style="min-width:260px" />
+        <label for="praes-depth">Depth:</label>
+        <select id="praes-depth">
+          <option value="surface">Surface</option>
+          <option value="standard" selected>Standard</option>
+          <option value="deep">Deep</option>
+          <option value="full">Full</option>
+        </select>
+      </div>
+      <div class="section-flags" style="margin-top:12px">
+        <label class="sflag">
+          <input type="checkbox" id="praes-flag-audit" checked />
+          <span class="sflag-label">emit_audit_trail</span>
+          <span class="sflag-desc">(write structured log entries)</span>
+        </label>
+        <label class="sflag">
+          <input type="checkbox" id="praes-flag-verbose" />
+          <span class="sflag-label">verbose</span>
+          <span class="sflag-desc">(include all evidence details)</span>
+        </label>
+        <label class="sflag">
+          <input type="checkbox" id="praes-flag-attest" />
+          <span class="sflag-label">request_attestation</span>
+          <span class="sflag-desc">(produce signed attestation)</span>
+        </label>
+      </div>
+      <div class="req-id-row" id="reqid-praesidium" style="display:none">
+        <span class="req-id-label">Request ID:</span>
+        <span class="req-id-value" id="reqid-val-praesidium">—</span>
+      </div>
+      <div style="margin-top:14px">
+        <button class="run-btn" id="btn-praesidium" onclick="runPraesidium()">
+          <span>▶ Run PRAESIDIUM</span>
+        </button>
+      </div>
+      <div class="response-panel" id="resp-praesidium-panel">
+        <div class="response-label">Response</div>
+        <div class="response-body resp-empty" id="resp-praesidium">Awaiting run…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Section 4: Deterministic Replay Checker ── -->
+  <div class="section-card" id="sec-replay">
+    <div class="section-header">
+      <div>
+        <div class="section-title">4 · Deterministic Replay Checker</div>
+        <div class="section-desc">Verify that a prior run is deterministically reproducible. Replays a captured event or checkpoint and compares the output hash or full payload against the recorded baseline.</div>
+      </div>
+      <span class="section-badge badge-idle" id="badge-replay">IDLE</span>
+    </div>
+    <div class="section-body">
+      <div class="controls-row">
+        <label for="replay-run-id">Baseline run ID:</label>
+        <input type="text" id="replay-run-id" placeholder="e.g. 2026-03-28-ortus-001" />
+        <label for="replay-seed">Seed (optional):</label>
+        <input type="text" id="replay-seed" placeholder="random seed if used" />
+      </div>
+      <div class="section-flags" style="margin-top:12px">
+        <label class="sflag">
+          <input type="checkbox" id="replay-flag-hash" checked />
+          <span class="sflag-label">hash_only</span>
+          <span class="sflag-desc">(compare output hash, skip full diff)</span>
+        </label>
+        <label class="sflag">
+          <input type="checkbox" id="replay-flag-deterministic" checked />
+          <span class="sflag-label">enforce_deterministic</span>
+          <span class="sflag-desc">(fail if non-determinism detected)</span>
+        </label>
+        <label class="sflag">
+          <input type="checkbox" id="replay-flag-strict-seed" />
+          <span class="sflag-label">strict_seed_match</span>
+          <span class="sflag-desc">(seed must match baseline exactly)</span>
+        </label>
+      </div>
+      <div class="req-id-row" id="reqid-replay" style="display:none">
+        <span class="req-id-label">Request ID:</span>
+        <span class="req-id-value" id="reqid-val-replay">—</span>
+      </div>
+      <div style="margin-top:14px">
+        <button class="run-btn" id="btn-replay" onclick="runReplay()">
+          <span>▶ Check Determinism</span>
+        </button>
+      </div>
+      <div class="response-panel" id="resp-replay-panel">
+        <div class="response-label">Response</div>
+        <div class="response-body resp-empty" id="resp-replay">Awaiting run…</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <span>ORTUS · Praesidium Accountability Architecture</span>
+  <span>Dry run is ON by default. Strict mode visible.</span>
+</footer>
+
+<script>
+  /* ─────────────────────────────────────────────────────────────
+     Helpers
+  ───────────────────────────────────────────────────────────── */
+  function uid() {
+    return 'req-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function globalFlags() {
+    return {
+      dry_run:     document.getElementById('g-dry-run').checked,
+      strict_mode: document.getElementById('g-strict-mode').checked,
+    };
+  }
+
+  function setBadge(id, state, label) {
+    const el = document.getElementById('badge-' + id);
+    el.className = 'section-badge badge-' + state;
+    el.textContent = label;
+  }
+
+  function setReqId(id, val) {
+    const row = document.getElementById('reqid-' + id);
+    const el  = document.getElementById('reqid-val-' + id);
+    if (row && el) {
+      el.textContent = val;
+      row.style.display = 'flex';
+    }
+  }
+
+  function setResponse(id, data, respClass) {
+    const el = document.getElementById('resp-' + id);
+    el.className = 'response-body ' + (respClass || '');
+    if (typeof data === 'object') {
+      el.innerHTML = jsonHighlight(data);
+    } else {
+      el.textContent = data;
+    }
+  }
+
+  function setButtonState(id, running) {
+    const btn = document.getElementById('btn-' + id);
+    if (!btn) return;
+    if (running) {
+      btn.classList.add('running');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Running…';
+    } else {
+      btn.classList.remove('running');
+      btn.disabled = false;
+      // Restore label by section
+      const labels = { diag: '▶ Run Diagnostics', drk: '▶ Run DRK Review', praesidium: '▶ Run PRAESIDIUM', replay: '▶ Check Determinism' };
+      btn.innerHTML = '<span>' + (labels[id] || '▶ Run') + '</span>';
+    }
+  }
+
+  function esc(s) {
+    if (s === null || s === undefined) return '';
+    return String(s)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     JSON highlighter (no dependency)
+  ───────────────────────────────────────────────────────────── */
+  function jsonHighlight(val, indent) {
+    indent = indent || 0;
+    const pad = '  '.repeat(indent);
+    if (val === null)          return `<span class="json-null">null</span>`;
+    if (typeof val === 'boolean') return `<span class="json-bool">${val}</span>`;
+    if (typeof val === 'number')  return `<span class="json-num">${val}</span>`;
+    if (typeof val === 'string')  return `<span class="json-str">"${esc(val)}"</span>`;
+    if (Array.isArray(val)) {
+      if (val.length === 0) return '[]';
+      const inner = val.map(v => pad + '  ' + jsonHighlight(v, indent + 1)).join(',\n');
+      return `[\n${inner}\n${pad}]`;
+    }
+    const keys = Object.keys(val);
+    if (keys.length === 0) return '{}';
+    const pairs = keys.map(k =>
+      `${pad}  <span class="json-key">"${esc(k)}"</span>: ${jsonHighlight(val[k], indent + 1)}`
+    );
+    return `{\n${pairs.join(',\n')}\n${pad}}`;
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     Build request payload helpers
+  ───────────────────────────────────────────────────────────── */
+  function buildDiagPayload() {
+    const flags = globalFlags();
+    const timeout = parseInt(document.getElementById('diag-timeout').value, 10) || 5000;
+    const target  = document.getElementById('diag-target').value.trim();
+    const payload = {
+      request_id: uid(),
+      operation: 'diagnostics.run',
+      dry_run: flags.dry_run,
+      strict_mode: flags.strict_mode,
+      params: {
+        timeout_ms: timeout,
+        target: target || null,
+      }
+    };
+    return payload;
+  }
+
+  function buildDrkPayload() {
+    const flags = globalFlags();
+    let rawPayload;
+    try {
+      const raw = document.getElementById('drk-payload').value.trim();
+      rawPayload = raw.startsWith('{') ? JSON.parse(raw) : { text: raw };
+    } catch (e) {
+      rawPayload = { text: document.getElementById('drk-payload').value.trim() };
+    }
+    const payload = {
+      request_id: uid(),
+      operation: 'drk.review',
+      dry_run: flags.dry_run,
+      strict_mode: flags.strict_mode,
+      params: {
+        payload: rawPayload,
+        review_mode: document.getElementById('drk-flag-review').checked,
+        blocking: document.getElementById('drk-flag-blocking').checked,
+      }
+    };
+    return payload;
+  }
+
+  function buildPraesidiumPayload() {
+    const flags = globalFlags();
+    const scope  = document.getElementById('praes-scope').value.trim();
+    const depth  = document.getElementById('praes-depth').value;
+    const payload = {
+      request_id: uid(),
+      operation: 'praesidium.run',
+      dry_run: flags.dry_run,
+      strict_mode: flags.strict_mode,
+      params: {
+        scope: scope || 'org://civicos/main',
+        depth,
+        emit_audit_trail: document.getElementById('praes-flag-audit').checked,
+        verbose: document.getElementById('praes-flag-verbose').checked,
+        request_attestation: document.getElementById('praes-flag-attest').checked,
+      }
+    };
+    return payload;
+  }
+
+  function buildReplayPayload() {
+    const flags = globalFlags();
+    const runId = document.getElementById('replay-run-id').value.trim();
+    const seed  = document.getElementById('replay-seed').value.trim();
+    const payload = {
+      request_id: uid(),
+      operation: 'replay.check',
+      dry_run: flags.dry_run,
+      strict_mode: flags.strict_mode,
+      params: {
+        baseline_run_id: runId || null,
+        seed: seed || null,
+        hash_only: document.getElementById('replay-flag-hash').checked,
+        enforce_deterministic: document.getElementById('replay-flag-deterministic').checked,
+        strict_seed_match: document.getElementById('replay-flag-strict-seed').checked,
+      }
+    };
+    return payload;
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     Dispatch
+  ───────────────────────────────────────────────────────────── */
+  function dispatch(id, buildPayload) {
+    const payload = buildPayload();
+    setReqId(id, payload.request_id);
+    setResponse(id, jsonHighlight(payload), '');
+    // In a real deployment this fetch() call is what connects to the backend.
+    // If CONSOLE_MOCK_MODE is true, simulate a response instead.
+    if (typeof CONSOLE_MOCK_MODE !== 'undefined' && CONSOLE_MOCK_MODE) {
+      setTimeout(() => simulateResponse(id, payload), 600);
+    }
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     Run handlers
+  ───────────────────────────────────────────────────────────── */
+  function runDiag() {
+    const id = 'diag';
+    setBadge(id, 'running', 'RUNNING');
+    setButtonState(id, true);
+    setResponse(id, '— waiting for backend —', 'resp-empty');
+    try {
+      dispatch(id, buildDiagPayload);
+    } catch(e) {
+      setBadge(id, 'fail', 'ERROR');
+      setResponse(id, 'Dispatch error: ' + e.message);
+      setButtonState(id, false);
+    }
+  }
+
+  function runDrk() {
+    const id = 'drk';
+    setBadge(id, 'running', 'RUNNING');
+    setButtonState(id, true);
+    setResponse(id, '— waiting for backend —', 'resp-empty');
+    try {
+      dispatch(id, buildDrkPayload);
+    } catch(e) {
+      setBadge(id, 'fail', 'ERROR');
+      setResponse(id, 'Dispatch error: ' + e.message);
+      setButtonState(id, false);
+    }
+  }
+
+  function runPraesidium() {
+    const id = 'praesidium';
+    setBadge(id, 'running', 'RUNNING');
+    setButtonState(id, true);
+    setResponse(id, '— waiting for backend —', 'resp-empty');
+    try {
+      dispatch(id, buildPraesidiumPayload);
+    } catch(e) {
+      setBadge(id, 'fail', 'ERROR');
+      setResponse(id, 'Dispatch error: ' + e.message);
+      setButtonState(id, false);
+    }
+  }
+
+  function runReplay() {
+    const id = 'replay';
+    setBadge(id, 'running', 'RUNNING');
+    setButtonState(id, true);
+    setResponse(id, '— waiting for backend —', 'resp-empty');
+    try {
+      dispatch(id, buildReplayPayload);
+    } catch(e) {
+      setBadge(id, 'fail', 'ERROR');
+      setResponse(id, 'Dispatch error: ' + e.message);
+      setButtonState(id, false);
+    }
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     Mock response handler (activated when CONSOLE_MOCK_MODE=true)
+  ───────────────────────────────────────────────────────────── */
+  function simulateResponse(id, req) {
+    setButtonState(id, false);
+
+    const MOCK_RESPONSES = {
+      diag: {
+        status: 'pass',
+        request_id: req.request_id,
+        results: [
+          { provider: 'openai', status: 'READY', latency_ms: 142 },
+          { provider: 'anthropic', status: 'READY', latency_ms: 198 },
+          { provider: 'google', status: 'DEGRADED', latency_ms: 3841, note: 'elevated latency' },
+        ],
+        summary: { total: 3, ready: 2, degraded: 1, blocked: 0 },
+        generated_at: new Date().toISOString(),
+      },
+      drk: {
+        status: 'pass',
+        request_id: req.request_id,
+        decision: 'APPROVED',
+        rationale: 'Payload conforms to policy ORG-POL-001. No risk flags triggered.',
+        flags_triggered: [],
+        reviewed_at: new Date().toISOString(),
+      },
+      praesidium: {
+        status: 'pass',
+        request_id: req.request_id,
+        verdict: 'COMPLIANT',
+        scope: req.params.scope,
+        depth: req.params.depth,
+        principals_evaluated: 4,
+        obligations_checked: 12,
+        evidence_items_reviewed: 31,
+        findings: [],
+        generated_at: new Date().toISOString(),
+      },
+      replay: {
+        status: 'pass',
+        request_id: req.request_id,
+        baseline_run_id: req.params.baseline_run_id || '2026-03-28-ortus-001',
+        deterministic: true,
+        output_hash: 'sha256:a3f5c1d9e7b2…',
+        hash_match: true,
+        compared_at: new Date().toISOString(),
+      },
+    };
+
+    const mock = MOCK_RESPONSES[id];
+    if (!mock) return;
+
+    setResponse(id, jsonHighlight(mock), 'resp-pass');
+    setBadge(id, 'pass', 'PASS');
+  }
+
+  /* ─────────────────────────────────────────────────────────────
+     External trigger (for backend/Playwright injection)
+     Call window.ORTUS_CONSOLE_RUN({section:'diag'}) etc.
+  ───────────────────────────────────────────────────────────── */
+  if (typeof window !== 'undefined') {
+    window.ORTUS_CONSOLE_RUN = function(opts) {
+      if (!opts || !opts.section) return;
+      switch (opts.section) {
+        case 'diag':       runDiag();       break;
+        case 'drk':        runDrk();        break;
+        case 'praesidium': runPraesidium(); break;
+        case 'replay':     runReplay();     break;
+      }
+    };
+  }
+</script>
+</body>
+</html>

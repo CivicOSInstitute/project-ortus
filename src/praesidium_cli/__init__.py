@@ -196,7 +196,13 @@ def run_review(
     gracefully — the audit artifact is always emitted with a valid reject
     verdict regardless of where the pipeline exits.
     """
-    emitted_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Keep emitted_at deterministic when a fixed review_id is provided.
+    # This prevents replay drift for repeated runs of the same artifact.
+    artifact_created_at = artifact.get("created_at") if isinstance(artifact, dict) else None
+    if args.review_id and isinstance(artifact_created_at, str) and artifact_created_at.strip():
+        emitted_at = artifact_created_at.replace("+00:00", "Z")
+    else:
+        emitted_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def _fp(d: dict) -> str:
         return hashlib.sha256(

@@ -77,6 +77,13 @@ The build workflow follows a strict sequence: build, validate, verify, document,
 - `scripts/` - operational smoke and health scripts
 - `ops/runtime/` - **API service launch profiles — Docker Compose is the canonical deploy target**
 
+## Canonical architecture principle
+
+### Intelligence Source Agnosticism and Governance Invariance
+ORTUS is source-agnostic by design. Any model or intelligence source may be connected, but no source can bypass DRK and PRAESIDIUM controls.
+
+Decision acceptance is based on verifiable replay, policy compliance, and evidence integrity. It is never based on provider prestige or model branding.
+
 ## Governance posture
 
 - Deterministic by default.

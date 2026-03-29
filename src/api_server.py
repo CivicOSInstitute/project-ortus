@@ -18,6 +18,7 @@ GET  /scopes                              — return caller's auth scopes (any a
 GET  /gate/status/auth                   — diagnostic gate with auth context (authenticated)
 POST /test-console/replay                — deterministic replay check (operator, strict gate)
 POST /test-console/cross-artifacts       — cross-artifact consistency check (operator, strict gate)
+POST /test-console/ingest-compile        — document ingestion + code conversion (operator)
 
 Run with:
     PYTHONPATH=src uvicorn src.api_server:app --reload --port 8877
@@ -71,10 +72,21 @@ if _FASTAPI_AVAILABLE:
         validate_or_raise_replay_request,
         validate_or_raise_cross_artifacts_request,
         APIError,
+        APIErrorPayload,
     )
 
     from praesidium_contract import validate_summary as validate_praesidium_summary
     from c3_drk_parity import check_parity as check_drk_parity
+
+    from legal_policy_normalizer import (
+        normalize_source,
+        NormalizationError,
+    )
+
+    from rule_compiler import (
+        compile_source,
+        CompilationError,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -141,6 +153,13 @@ def create_app(strict: bool | None = None) -> FastAPI:
         return JSONResponse(
             status_code=403,
             content={"error": "diagnostic_gate_blocked", "detail": str(exc)},
+        )
+
+    @app.exception_handler(APIError)
+    async def api_error_handler(request: Request, exc: APIError):
+        return JSONResponse(
+            status_code=exc.http_status,
+            content=exc.payload.to_dict(),
         )
 
     # ── Auth dependencies (must be top-level functions so FastAPI can inspect them) ──
@@ -545,6 +564,137 @@ def create_app(strict: bool | None = None) -> FastAPI:
             "service": "ortus-api",
             "version": "1.0.0",
             "docs": "/docs",
+        }
+
+
+    @app.post("/test-console/ingest-compile")
+    async def test_console_ingest_compile(
+        request: Request,
+        ctx: AuthContext = Depends(ctx_operator),
+    ):
+        """
+        Document ingestion + rule-compilation pipeline.
+
+        Accepts raw legal/policy text and associated metadata, runs it through
+        the legal_policy_normalizer then the rule_compiler, and returns the
+        normalized source plus compiled rules with conversion summary counts.
+
+        Operator role required. Diagnostic gate enforced in strict mode.
+
+        Request body:
+            raw_text            : str — raw legal/policy text (required)
+            source_id           : str — unique source document ID (required)
+            title               : str — human-readable document title (required)
+            type                : str — source type e.g. statute|regulation|policy
+                                         |contract|case_law|standard|guidance|other (required)
+            country             : str — ISO 3166-1 alpha-2 country code (required)
+            region              : str — region string or 'federal' (default: 'federal')
+            effective_date      : str — YYYY-MM-DD effective date (optional)
+            cross_border        : bool — whether source crosses jurisdictions (default: False)
+
+        Responses:
+            200 — ingestion and compilation succeeded; response includes normalized_source,
+                  compiled_rules, and conversion summary counts
+            400 — request validation failed (MISSING_REQUIRED or INVALID_REQUEST)
+            401/403 — auth, role, or diagnostic gate failure
+        """
+        request_id: str = request.state.get("request_id", "") if hasattr(request.state, "get") else ""
+
+        # ── Parse body ───────────────────────────────────────────────────
+        try:
+            body: dict[str, Any] = await request.json()
+        except Exception:
+            raise APIError(
+                code="MALFORMED_JSON",
+                message="Request body must be valid JSON",
+                request_id=request_id,
+            )
+
+        # ── Extract required fields (deny-by-default) ───────────────────
+        REQUIRED = ("raw_text", "source_id", "title", "type", "country")
+        missing = [f for f in REQUIRED if not body.get(f)]
+        if missing:
+            raise APIError(
+                code="MISSING_REQUIRED",
+                message=f"Required field(s) missing: {', '.join(missing)}",
+                details=sorted(missing),
+                request_id=request_id,
+                field=", ".join(missing),
+            )
+
+        # ── Extract and validate type ─────────────────────────────────────
+        VALID_TYPES = (
+            "statute", "regulation", "policy", "contract",
+            "case_law", "standard", "guidance", "other",
+        )
+        raw_type = body.get("type", "")
+        if raw_type not in VALID_TYPES:
+            raise APIError(
+                code="INVALID_REQUEST",
+                message=f"Invalid type {raw_type!r}. Must be one of: {', '.join(VALID_TYPES)}",
+                request_id=request_id,
+                field="type",
+            )
+
+        # ── Normalize ────────────────────────────────────────────────────
+        try:
+            normalized = normalize_source(
+                raw_text=str(body["raw_text"]),
+                source_id=str(body["source_id"]),
+                source_title=str(body["title"]),
+                source_type=str(body["type"]),
+                jurisdiction_country=str(body["country"]),
+                jurisdiction_region=str(body.get("region", "federal")),
+                jurisdiction_cross_border=bool(body.get("cross_border", False)),
+                effective_date=body.get("effective_date"),
+                schema_validate=False,
+            )
+        except NormalizationError as e:
+            raise APIError(
+                code="INVALID_REQUEST",
+                message=f"Normalization failed: {e}",
+                request_id=request_id,
+                field=e.field,
+            )
+
+        # ── Compile ───────────────────────────────────────────────────────
+        try:
+            compiled = compile_source(normalized)
+        except CompilationError as e:
+            raise APIError(
+                code="INVALID_REQUEST",
+                message=f"Compilation failed: {e}",
+                request_id=request_id,
+                field=e.field,
+            )
+
+        # ── Build conversion summary ───────────────────────────────────────
+        rules = compiled.get("rules", [])
+        effect_counts: dict[str, int] = {}
+        type_counts: dict[str, int] = {}
+        for rule in rules:
+            effect_counts[rule.get("effect", "unknown")] =                 effect_counts.get(rule.get("effect", "unknown"), 0) + 1
+            type_counts[rule.get("rule_type", "unknown")] =                 type_counts.get(rule.get("rule_type", "unknown"), 0) + 1
+
+        summary = {
+            "source_id": normalized.get("source_id"),
+            "normalizer_version": normalized.get("normalizer_version"),
+            "rule_compiler_version": compiled.get("rule_compiler_version"),
+            "compilation_id": compiled.get("compilation_id"),
+            "sections_ingested": compiled.get("source_summary", {}).get("section_count", 0),
+            "rules_compiled": compiled.get("rule_count", 0),
+            "effect_counts": dict(sorted(effect_counts.items())),
+            "rule_type_counts": dict(sorted(type_counts.items())),
+            "tag_counts": dict(sorted(
+                compiled.get("source_summary", {}).get("tag_counts", {}).items()
+            )),
+        }
+
+        return {
+            "request_id": request_id,
+            "normalized_source": normalized,
+            "compiled_rules": rules,
+            "conversion_summary": summary,
         }
 
     return app

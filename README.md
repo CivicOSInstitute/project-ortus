@@ -1,5 +1,8 @@
 # ORTUS: Ontological Rules Translation and Utility System
 
+Project steward: **CivicOS Institute**
+Official domain: **civicos-institute.org**
+
 ## What it is
 
 ORTUS is a deterministic governance reasoning system with a built-in accountability architecture called PRAESIDIUM. It ships as a full stack: law-as-code compiler, synthetic citizen simulation, DRK engine (neuro-symbolic deterministic reasoning kernel), E4 Integration Gate, and E3 Evidence Ledger.

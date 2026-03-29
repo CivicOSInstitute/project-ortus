@@ -32,6 +32,12 @@
       "model": "MiniMax-Text-01",
       "status": "BLOCKED",
       "notes": "MINIMAX_API_KEY is not set. All generate and extract calls return error=NOT_CONFIGURED."
+    },
+    {
+      "name": "zai",
+      "model": "zpgpt",
+      "status": "READY",
+      "notes": null
     }
   ],
   "_meta": {

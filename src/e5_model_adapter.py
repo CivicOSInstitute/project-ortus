@@ -76,6 +76,7 @@ class ModelProvider(Enum):
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
     MINIMAX = "minimax"
+    ZAI = "zai"
 
 
 class AdapterCapability(Enum):
@@ -1871,6 +1872,293 @@ class MiniMaxModelAdapter(_PremiumAdapterBase):
         return self._canned_stream(request)
 
 
+class ZaiModelAdapter(_PremiumAdapterBase):
+    """
+    Z.ai adapter (Z.ai model endpoints).
+
+    Env vars required to activate:
+        ZAI_API_KEY     — your Z.ai API key
+        ZAI_BASE_URL    — optional, default https://z.ai/v1
+        ZAI_MODEL       — optional, default zai-model
+
+    When NOT configured (default): generate() / extract() return NOT_CONFIGURED
+    error responses. No outbound HTTP requests are made.
+
+    When configured with ORTUS_LIVE_HTTP=1: makes real HTTP calls via HttpTransport.
+    When configured without ORTUS_LIVE_HTTP: uses deterministic canned output
+    (reproducible, no network). Dry-run is always safe by default.
+
+    Design mirrors MiniMaxModelAdapter (same H10 transport integration pattern).
+    """
+
+    REQUIRED_ENV_VARS = ["ZAI_API_KEY"]
+    PROVIDER = ModelProvider.ZAI
+
+    # Z.ai chat completions endpoint (overridable via ZAI_BASE_URL env var)
+    _DEFAULT_BASE_URL = "https://z.ai/v1"
+    _CHAT_COMPLETIONS_PATH = "/chat/completions"
+
+    @property
+    def name(self) -> str:
+        return "zai"
+
+    def provider(self) -> ModelProvider:
+        return ModelProvider.ZAI
+
+    def _configured(self) -> bool:
+        import os
+        return bool(os.environ.get("ZAI_API_KEY", "").strip())
+
+    # ------------------------------------------------------------------
+    # Transport integration (H10 pattern)
+    # ------------------------------------------------------------------
+
+    def _get_base_url(self) -> str:
+        import os
+        return os.environ.get("ZAI_BASE_URL", self._DEFAULT_BASE_URL).rstrip("/")
+
+    def _get_api_key(self) -> str:
+        import os
+        return os.environ.get("ZAI_API_KEY", "").strip()
+
+    def _get_transport(self):
+        """
+        Lazily initialise and return an HttpTransport.
+
+        The transport defaults to dry_run=True (safe). It only makes live
+        calls when ORTUS_LIVE_HTTP=1 is explicitly set — regardless of
+        whether credentials are present.
+        """
+        if not hasattr(self, "_transport") or self._transport is None:
+            import os as _os
+            _live = _os.environ.get("ORTUS_LIVE_HTTP", "0") == "1"
+            # pylint: disable=import-outside-toplevel
+            from http_transport import HttpTransport
+
+            self._transport = HttpTransport(dry_run=not _live)
+        return self._transport
+
+    # ------------------------------------------------------------------
+    # Z.ai-specific request building
+    # ------------------------------------------------------------------
+
+    def _build_zai_payload(self, request: ModelRequest) -> dict:
+        """
+        Build Z.ai chat completions request body.
+
+        Z.ai API expects:
+            POST {base_url}/chat/completions
+            Header: Authorization: Bearer {api_key}
+            Body:  { model, messages, temperature, max_tokens, ... }
+        """
+        if request.messages:
+            messages = []
+            for m in request.messages:
+                role = m.role if m.role in ("system", "user", "assistant", "tool") else "user"
+                msg = {"role": role, "content": m.content}
+                if m.name:
+                    msg["name"] = m.name
+                messages.append(msg)
+        else:
+            prompt_text = request.prompt or ""
+            messages = [{"role": "user", "content": prompt_text}]
+
+        payload: dict = {
+            "model": request.model or "zai-model",
+            "messages": messages,
+        }
+        if request.temperature is not None and request.temperature != 0.7:
+            payload["temperature"] = request.temperature
+        if request.max_tokens and request.max_tokens != 1024:
+            payload["max_tokens"] = request.max_tokens
+        if request.seed is not None:
+            payload["seed"] = request.seed
+
+        return payload
+
+    def _parse_chatcompletion_response(
+        self, resp_body: dict, request_id: str
+    ) -> ModelResponse:
+        """Parse a Z.ai chat completions response into ModelResponse."""
+        choices = resp_body.get("choices", [])
+        if choices:
+            choice = choices[0]
+            finish_reason = choice.get("finish_reason", "stop")
+            delta = choice.get("delta", {})
+            content = delta.get("content", "")
+        else:
+            finish_reason = "stop"
+            content = ""
+
+        usage_raw = resp_body.get("usage", {})
+        prompt_tokens = usage_raw.get("prompt_tokens", 0)
+        completion_tokens = usage_raw.get("completion_tokens", 0)
+
+        return ModelResponse(
+            request_id=request_id,
+            content=content,
+            finish_reason=finish_reason,
+            usage=TokenUsage(
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=prompt_tokens + completion_tokens,
+            ),
+            model=resp_body.get("model"),
+            provider=self.PROVIDER,
+            raw=resp_body,
+        )
+
+    # ------------------------------------------------------------------
+    # Live HTTP generate (transport-wired)
+    # ------------------------------------------------------------------
+
+    def _live_generate(self, request: ModelRequest) -> ModelResponse:
+        """
+        Make a Z.ai API call via HttpTransport.
+
+        Raises HttpTransportError on network/transport failure.
+        Returns a ModelResponse parsed from the API JSON response.
+
+        If the transport is in dry-run mode, falls back to canned output so
+        callers always get a valid response without network access.
+        """
+        import time as _time
+
+        t0 = _time.monotonic()
+        transport = self._get_transport()
+        url = f"{self._get_base_url()}{self._CHAT_COMPLETIONS_PATH}"
+        payload = self._build_zai_payload(request)
+
+        from http_transport import bearer_auth_hook
+
+        if transport.dry_run:
+            return self._canned_generate(request)
+
+        resp = transport.post(
+            url=url,
+            payload=payload,
+            auth_hook=lambda u, m: bearer_auth_hook(u, m, token=self._get_api_key()),
+            timeout=request.timeout,
+        )
+
+        if not (200 <= resp.status < 300):
+            return ModelResponse(
+                request_id=request.request_id(),
+                content="",
+                error=f"Z.ai API error {resp.status}: {resp.body_text[:200]}",
+                provider=self.PROVIDER,
+                latency_ms=resp.latency_ms,
+            )
+
+        body_json = resp.body_json
+        if body_json is None:
+            return ModelResponse(
+                request_id=request.request_id(),
+                content="",
+                error=f"Z.ai API returned non-JSON response: {resp.body_text[:200]}",
+                provider=self.PROVIDER,
+                latency_ms=resp.latency_ms,
+            )
+
+        response = self._parse_chatcompletion_response(body_json, request.request_id())
+        response.latency_ms = resp.latency_ms
+        return response
+
+    # ------------------------------------------------------------------
+    # Live HTTP extract (transport-wired)
+    # ------------------------------------------------------------------
+
+    def _live_extract(
+        self, request: ModelRequest, schema: dict
+    ) -> ExtractionResponse:
+        """
+        Make a real Z.ai API call for structured extraction.
+
+        Strategy: inject JSON schema + instruction into a user message,
+        then call generate() and parse the text response as JSON.
+        """
+        t0 = time.monotonic()
+        schema_json = json.dumps(schema, indent=2)
+        user_content = (
+            f'Extract fields from the input according to this JSON schema:\n'
+            f'{schema_json}\n\n'
+            f'Input text:\n{request.prompt or " ".join(m.content for m in request.messages if m.role == "user")}\n\n'
+            f'Return ONLY valid JSON matching the schema — no markdown, no commentary.'
+        )
+        extraction_request = ModelRequest(
+            provider=self.PROVIDER,
+            model=request.model or "zai-model",
+            messages=[
+                ChatMessage(role="user", content=user_content),
+            ],
+            temperature=0.0,   # deterministic for extraction
+            max_tokens=request.max_tokens,
+            seed=request.seed,
+            timeout=request.timeout,
+        )
+        gen_resp = self._live_generate(extraction_request)
+
+        if gen_resp.error:
+            return ExtractionResponse(
+                request_id=request.request_id(),
+                error=gen_resp.error,
+                provider=self.PROVIDER,
+            )
+
+        extracted: dict | None = None
+        error: str | None = None
+        try:
+            text = gen_resp.content.strip()
+            if text.startswith("```"):
+                text = text.split("```")[1]
+                if text.startswith("json"):
+                    text = text[4:]
+                text = text.strip()
+            extracted = json.loads(text)
+        except json.JSONDecodeError as exc:
+            error = f"Failed to parse extraction JSON: {exc}"
+
+        return ExtractionResponse(
+            request_id=request.request_id(),
+            extracted=extracted,
+            finish_reason=gen_resp.finish_reason,
+            usage=gen_resp.usage,
+            provider=self.PROVIDER,
+            error=error,
+        )
+
+    # ------------------------------------------------------------------
+    # Public interface
+    # ------------------------------------------------------------------
+
+    def generate(self, request: ModelRequest) -> ModelResponse:
+        if not self._configured():
+            return self._not_configured_generate(request)
+        import os
+        if os.environ.get("ORTUS_LIVE_HTTP", "0") == "1":
+            return self._live_generate(request)
+        return self._canned_generate(request)
+
+    def extract(self, request: ModelRequest, schema: dict) -> ExtractionResponse:
+        if not self._configured():
+            return self._not_configured_extract(request, schema)
+        import os
+        if os.environ.get("ORTUS_LIVE_HTTP", "0") == "1":
+            return self._live_extract(request, schema)
+        return super().extract(request, schema)
+
+    def stream(self, request: ModelRequest) -> list[StreamEvent]:
+        """
+        Streaming override for Z.ai adapter.
+
+        Deterministic dry-run stream using provider-prefixed canned
+        content. No live SSE; chunk-join matches generate().content exactly.
+        """
+        if not self._configured():
+            return []
+        return self._canned_stream(request)
+
+
 # ---------------------------------------------------------------------------
 # Adapter registry
 # ---------------------------------------------------------------------------
@@ -1901,6 +2189,7 @@ class ModelAdapterRegistry:
         self.register("openai", OpenAIModelAdapter())
         self.register("anthropic", AnthropicModelAdapter())
         self.register("minimax", MiniMaxModelAdapter())
+        self.register("zai", ZaiModelAdapter())
 
     def register(self, name: str, adapter: ModelAdapter) -> None:
         self._adapters[name] = adapter

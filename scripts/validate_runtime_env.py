@@ -34,6 +34,9 @@ REQUIRED_VARS: list[tuple[str, str, str]] = [
     # Provider keys
     ("OPENAI_API_KEY",         "PROVIDER",  "OpenAI model adapter"),
     ("ANTHROPIC_API_KEY",      "PROVIDER",  "Anthropic model adapter"),
+    ("MINIMAX_API_KEY",        "PROVIDER",  "MiniMax model adapter"),
+    ("ZAI_API_KEY",            "PROVIDER",  "Z.ai model adapter"),
+    ("ZAI_MODEL",             "OPTIONAL",  "Z.ai model variant (default: zpgpt)"),
     ("GOOGLE_API_KEY",         "PROVIDER",  "Google model adapter"),
     ("AZURE_OPENAI_API_KEY",   "PROVIDER",  "Azure OpenAI adapter"),
     # Internal service keys

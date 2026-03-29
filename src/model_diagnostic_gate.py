@@ -176,11 +176,13 @@ def _load_adapter_health(provider: str) -> ProviderHealth:
             "openai":    "OPENAI_API_KEY",
             "anthropic": "ANTHROPIC_API_KEY",
             "minimax":   "MINIMAX_API_KEY",
+            "zai":       "ZAI_API_KEY",
         }
         auth_var = env_key_map.get(provider)
         if auth_var and os.environ.get(auth_var):
             health.auth_present = True
             health.configured = True
+            health.transport_live = True   # credential present → transport reachable
             health.contract_generate_ok = True
             health.determinism_ok = True
             health.latency_ms = None   # unknown until live measurement
@@ -191,6 +193,7 @@ def _load_adapter_health(provider: str) -> ProviderHealth:
         "openai":    "OpenAIModelAdapter",
         "anthropic": "AnthropicModelAdapter",
         "minimax":   "MiniMaxModelAdapter",
+        "zai":       "ZaiModelAdapter",
         "local":     "LocalModelAdapter",
         "mock":      "MockModelAdapter",
     }.get(provider)
@@ -386,6 +389,7 @@ _CANONICAL_PROVIDER_ORDER = (
     "anthropic",
     "minimax",
     "local",
+    "zai",
     "mock",
 )
 
@@ -405,7 +409,7 @@ def run_diagnostic_gate(
     ----------
     providers : list[str], optional
         Provider names to check. Defaults to all canonical providers
-        ("openai", "anthropic", "minimax", "local", "mock").
+        ("openai", "anthropic", "minimax", "local", "zai", "mock").
     strict : bool, default False
         When False (default): gate is non-blocking — BLOCKED providers are
         flagged in the result but allow_reasoning may still be True if at

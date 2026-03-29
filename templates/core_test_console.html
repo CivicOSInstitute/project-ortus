@@ -496,6 +496,86 @@
     </div>
   </div>
 
+  <!-- ── Section 5: Document Ingestion + Code Conversion ── -->
+  <div class="section-card" id="sec-ingest">
+    <div class="section-header">
+      <div>
+        <div class="section-title">5 · Document Ingestion + Code Conversion</div>
+        <div class="section-desc">Ingest a raw regulatory document and convert it into structured, codified output. Produces normalized text, compiled rule detections, and a provenance summary.</div>
+      </div>
+      <span class="section-badge badge-idle" id="badge-ingest">IDLE</span>
+    </div>
+    <div class="section-body">
+      <!-- Input fields -->
+      <div class="controls-row" style="gap:10px;flex-wrap:wrap">
+        <label for="ingest-source-id" style="white-space:nowrap">Source ID:</label>
+        <input type="text" id="ingest-source-id" placeholder="e.g. org-reg-001" style="min-width:130px" />
+        <label for="ingest-title" style="white-space:nowrap">Title:</label>
+        <input type="text" id="ingest-title" placeholder="Document title" style="min-width:160px" />
+        <label for="ingest-type" style="white-space:nowrap">Type:</label>
+        <select id="ingest-type">
+          <option value="">— select —</option>
+          <option value="statute">Statute</option>
+          <option value="regulation">Regulation</option>
+          <option value="ordinance">Ordinance</option>
+          <option value="policy">Policy</option>
+          <option value="contract">Contract</option>
+          <option value="standard">Standard</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="controls-row" style="margin-top:10px;gap:10px;flex-wrap:wrap">
+        <label for="ingest-country" style="white-space:nowrap">Country (ISO):</label>
+        <input type="text" id="ingest-country" placeholder="e.g. US" maxlength="2" style="min-width:60px" />
+        <label for="ingest-region" style="white-space:nowrap">Region / State:</label>
+        <input type="text" id="ingest-region" placeholder="e.g. NY" style="min-width:120px" />
+      </div>
+      <!-- Raw text -->
+      <div style="margin-top:12px">
+        <label for="ingest-raw" style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px">Raw text to ingest:</label>
+        <textarea id="ingest-raw" rows="6"
+          style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;
+            color:var(--text);font-family:'SF Mono','Fira Code',Consolas,monospace;font-size:12px;
+            padding:12px;resize:vertical;outline:none;line-height:1.6;"
+          placeholder="Paste or type the raw document text here…"></textarea>
+      </div>
+      <!-- Request ID -->
+      <div class="req-id-row" id="reqid-ingest" style="display:none">
+        <span class="req-id-label">Request ID:</span>
+        <span class="req-id-value" id="reqid-val-ingest">—</span>
+      </div>
+      <!-- Run button -->
+      <div style="margin-top:14px">
+        <button class="run-btn" id="btn-ingest" onclick="runIngest()">
+          <span>▶ Ingest Document</span>
+        </button>
+      </div>
+
+      <!-- Three output panes -->
+      <div style="margin-top:18px;border-top:1px solid var(--border);padding-top:16px;display:flex;flex-direction:column;gap:14px">
+
+        <!-- Pane 1: Normalized output -->
+        <div>
+          <div class="response-label">Pane 1 — Normalized Output</div>
+          <div class="response-body resp-empty" id="resp-ingest-1">— awaiting run —</div>
+        </div>
+
+        <!-- Pane 2: Compiled rule output -->
+        <div>
+          <div class="response-label">Pane 2 — Compiled Rule Output</div>
+          <div class="response-body resp-empty" id="resp-ingest-2">— awaiting run —</div>
+        </div>
+
+        <!-- Pane 3: Conversion summary -->
+        <div>
+          <div class="response-label">Pane 3 — Conversion Summary</div>
+          <div class="response-body resp-empty" id="resp-ingest-3">— awaiting run —</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
 </main>
 
 <footer>
@@ -804,6 +884,145 @@
   }
 
   /* ─────────────────────────────────────────────────────────────
+     Section 5 — Document Ingestion + Code Conversion
+  ───────────────────────────────────────────────────────────── */
+  function buildIngestPayload() {
+    const flags = globalFlags();
+    const rawText   = document.getElementById('ingest-raw').value.trim();
+    const sourceId  = document.getElementById('ingest-source-id').value.trim();
+    const title     = document.getElementById('ingest-title').value.trim();
+    const type      = document.getElementById('ingest-type').value;
+    const country   = document.getElementById('ingest-country').value.trim();
+    const region    = document.getElementById('ingest-region').value.trim();
+    const payload = {
+      request_id: uid(),
+      operation: 'ingest.ingest',
+      dry_run: flags.dry_run,
+      strict_mode: flags.strict_mode,
+      params: {
+        raw_text:  rawText  || null,
+        source_id: sourceId || null,
+        title:     title    || null,
+        type:      type     || null,
+        country:   country  || null,
+        region:    region   || null,
+      }
+    };
+    return payload;
+  }
+
+  function runIngest() {
+    const id = 'ingest';
+    setBadge(id, 'running', 'RUNNING');
+    setButtonState(id, true);
+    clearIngestPanes();
+    try {
+      const payload = buildIngestPayload();
+      setReqId(id, payload.request_id);
+      // Show request in pane 1 while waiting
+      setIngestPane(1, jsonHighlight(payload), '');
+      if (typeof CONSOLE_MOCK_MODE !== 'undefined' && CONSOLE_MOCK_MODE) {
+        setTimeout(() => simulateIngestResponse(id, payload), 800);
+      }
+    } catch(e) {
+      setBadge(id, 'fail', 'ERROR');
+      setIngestPane(1, 'Dispatch error: ' + e.message, '');
+      setButtonState(id, false);
+    }
+  }
+
+  function clearIngestPanes() {
+    setIngestPane(1, '— awaiting run —', 'resp-empty');
+    setIngestPane(2, '— awaiting run —', 'resp-empty');
+    setIngestPane(3, '— awaiting run —', 'resp-empty');
+  }
+
+  function setIngestPane(paneNum, content, respClass) {
+    const el = document.getElementById('resp-ingest-' + paneNum);
+    if (!el) return;
+    el.className = 'response-body ' + (respClass || '');
+    if (typeof content === 'object') {
+      el.innerHTML = jsonHighlight(content);
+    } else {
+      el.textContent = content;
+    }
+  }
+
+  function simulateIngestResponse(id, req) {
+    setButtonState(id, false);
+
+    // Pane 1 — Normalized output
+    const normalized = {
+      status: 'pass',
+      request_id: req.request_id,
+      normalized_text: req.params.raw_text
+        ? req.params.raw_text.replace(/\s+/g, ' ').trim()
+        : '(no raw text supplied)',
+      token_count: (req.params.raw_text || '').split(/\s+/).length,
+      language_detected: 'en',
+      ingested_at: new Date().toISOString(),
+    };
+    setIngestPane(1, jsonHighlight(normalized), 'resp-pass');
+
+    // Pane 2 — Compiled rule output
+    const compiledRules = {
+      status: 'pass',
+      request_id: req.request_id,
+      rules_compiled: [
+        {
+          rule_id: 'ORT-RULE-001',
+          type: 'obligation',
+          pattern: 'shall|will|must',
+          matches: 3,
+          sections: ['1.3', '2.1', '4.7'],
+        },
+        {
+          rule_id: 'ORT-RULE-002',
+          type: 'prohibition',
+          pattern: 'shall not|will not|must not',
+          matches: 1,
+          sections: ['3.2'],
+        },
+        {
+          rule_id: 'ORT-RULE-003',
+          type: 'permission',
+          pattern: 'may|can|is permitted',
+          matches: 5,
+          sections: ['1.1', '2.4', '3.1', '5.0', '5.3'],
+        },
+      ],
+      total_rules_applied: 3,
+      compiled_at: new Date().toISOString(),
+    };
+    setIngestPane(2, jsonHighlight(compiledRules), 'resp-pass');
+
+    // Pane 3 — Conversion summary
+    const summary = {
+      status: 'pass',
+      request_id: req.request_id,
+      source_id:    req.params.source_id || 'unknown',
+      title:        req.params.title     || '(untitled)',
+      document_type: req.params.type     || 'unspecified',
+      country:      req.params.country   || 'unknown',
+      region:       req.params.region    || 'unknown',
+      rule_count:       compiledRules.rules_compiled.length,
+      section_count:    9,
+      provenance_checks: {
+        source_id_present:   !!(req.params.source_id),
+        title_present:        !!(req.params.title),
+        type_recognized:      !!(req.params.type),
+        country_iso_match:    !!(req.params.country && req.params.country.length === 2),
+        region_valid:        !!(req.params.region),
+        all_pass:            !!(req.params.source_id && req.params.title && req.params.type),
+      },
+      overall_pass: !!(req.params.source_id && req.params.title),
+      generated_at: new Date().toISOString(),
+    };
+    setIngestPane(3, jsonHighlight(summary), summary.overall_pass ? 'resp-pass' : 'resp-warn');
+    setBadge(id, summary.overall_pass ? 'pass' : 'warn', summary.overall_pass ? 'PASS' : 'WARN');
+  }
+
+  /* ─────────────────────────────────────────────────────────────
      External trigger (for backend/Playwright injection)
      Call window.ORTUS_CONSOLE_RUN({section:'diag'}) etc.
   ───────────────────────────────────────────────────────────── */
@@ -815,6 +1034,7 @@
         case 'drk':        runDrk();        break;
         case 'praesidium': runPraesidium(); break;
         case 'replay':     runReplay();     break;
+        case 'ingest':     runIngest();     break;
       }
     };
   }

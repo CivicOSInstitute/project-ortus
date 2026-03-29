@@ -45,6 +45,7 @@ from e5_model_adapter import (
     StreamEventType,
     ToolDefinition,
     TokenUsage,
+    ZaiModelAdapter,
     assert_deterministic,
     get_adapter,
     get_registry,
@@ -494,6 +495,7 @@ class TestModelProvider:
         assert ModelProvider.OPENAI.value == "openai"
         assert ModelProvider.ANTHROPIC.value == "anthropic"
         assert ModelProvider.MINIMAX.value == "minimax"
+        assert ModelProvider.ZAI.value == "zai"
 
 
 # ---------------------------------------------------------------------------
@@ -685,6 +687,7 @@ class TestPremiumAdapterRegistry:
         assert "openai" in registry.list()
         assert "anthropic" in registry.list()
         assert "minimax" in registry.list()
+        assert "zai" in registry.list()
 
     def test_registry_get_openai(self):
         adapter = get_adapter("openai")
@@ -1068,6 +1071,246 @@ class TestMiniMaxParseChatCompletion:
         assert resp.finish_reason == "stop"
         assert resp.usage.total_tokens == 0
 
+
+# ---------------------------------------------------------------------------
+# Z.ai transport integration tests
+# ---------------------------------------------------------------------------
+
+class TestZaiTransportIntegrationNotConfigured:
+    """NOT_CONFIGURED behaviour preserved when no API key is set."""
+
+    def test_generate_not_configured(self, monkeypatch):
+        monkeypatch.delenv("ZAI_API_KEY", raising=False)
+        adapter = ZaiModelAdapter()
+        req = make_request(seed=1)
+        resp = adapter.generate(req)
+        assert resp.error == "NOT_CONFIGURED"
+        assert resp.provider == ModelProvider.ZAI
+
+    def test_extract_not_configured(self, monkeypatch):
+        monkeypatch.delenv("ZAI_API_KEY", raising=False)
+        adapter = ZaiModelAdapter()
+        schema = {"type": "object", "properties": {"x": {"type": "string"}}}
+        req = make_request(seed=1)
+        resp = adapter.extract(req, schema)
+        assert resp.error == "NOT_CONFIGURED"
+        assert resp.extracted is None
+
+    def test_not_configured_no_transport_init(self, monkeypatch):
+        """No transport is created when not configured (lazy init is safe)."""
+        monkeypatch.delenv("ZAI_API_KEY", raising=False)
+        adapter = ZaiModelAdapter()
+        req = make_request(seed=1)
+        adapter.generate(req)
+        assert not hasattr(adapter, "_transport")
+
+
+class TestZaiTransportIntegrationCannedPath:
+    """When configured (API key set) but ORTUS_LIVE_HTTP not set: uses canned output."""
+
+    def test_generate_uses_canned_when_configured(self, monkeypatch):
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key-abc")
+        monkeypatch.delenv("ORTUS_LIVE_HTTP", raising=False)
+        adapter = ZaiModelAdapter()
+        req_a = make_request(seed=7)
+        req_b = make_request(seed=7)
+        resp_a = adapter.generate(req_a)
+        resp_b = adapter.generate(req_b)
+        assert resp_a.error is None
+        assert resp_a.content == resp_b.content
+        assert "[zai]" in resp_a.content
+        assert not hasattr(adapter, "_transport") or adapter._transport is None
+
+    def test_extract_uses_canned_when_configured(self, monkeypatch):
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key-abc")
+        monkeypatch.delenv("ORTUS_LIVE_HTTP", raising=False)
+        adapter = ZaiModelAdapter()
+        schema = {"type": "object", "properties": {"field": {"type": "string"}}}
+        req = make_request(seed=7)
+        resp = adapter.extract(req, schema)
+        assert resp.error is None
+        assert resp.extracted is not None
+        assert "field" in resp.extracted
+
+
+class TestZaiTransportDryRun:
+    """Transport dry-run / lazy-init behaviour for Z.ai."""
+
+    def test_transport_lazy_init_canned_path(self, monkeypatch):
+        """Transport is not created when using canned path."""
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key-abc")
+        monkeypatch.delenv("ORTUS_LIVE_HTTP", raising=False)
+        adapter = ZaiModelAdapter()
+        assert not hasattr(adapter, "_transport")
+        adapter.generate(make_request(seed=1))
+        assert not hasattr(adapter, "_transport")
+
+    def test_transport_lazy_init_live_path(self, monkeypatch):
+        _skip_if_tempdir_unusable()
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key-abc")
+        monkeypatch.setenv("ORTUS_LIVE_HTTP", "1")
+        import http_transport as ht
+
+        ht._default_transport = None
+        adapter = ZaiModelAdapter()
+        dry_run_transport = ht.HttpTransport(dry_run=True)
+        adapter._transport = dry_run_transport
+        req = make_request(seed=7)
+        resp = adapter.generate(req)
+        assert resp.provider == ModelProvider.ZAI
+
+    def test_dry_run_fallback_response(self, monkeypatch):
+        """When transport is dry-run, adapter falls back to canned output."""
+        _skip_if_tempdir_unusable()
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key-abc")
+        monkeypatch.setenv("ORTUS_LIVE_HTTP", "1")
+        import http_transport as ht
+
+        ht._default_transport = None
+        adapter = ZaiModelAdapter()
+        dry_run_transport = ht.HttpTransport(dry_run=True)
+        adapter._transport = dry_run_transport
+        req = make_request(seed=7)
+        resp = adapter.generate(req)
+        assert resp.error is None
+        assert "[zai]" in resp.content
+
+    def test_build_zai_payload_with_messages(self):
+        adapter = ZaiModelAdapter()
+        req = ModelRequest(
+            provider=ModelProvider.ZAI,
+            model="zai-model",
+            messages=[
+                ChatMessage(role="system", content="You are a legal assistant."),
+                ChatMessage(role="user", content="What is Article 17?"),
+                ChatMessage(role="assistant", content="Article 17 is the right to erasure."),
+            ],
+            temperature=0.5,
+            max_tokens=512,
+            seed=42,
+        )
+        payload = adapter._build_zai_payload(req)
+        assert payload["model"] == "zai-model"
+        assert len(payload["messages"]) == 3
+        assert payload["messages"][0]["role"] == "system"
+        assert payload["messages"][0]["content"] == "You are a legal assistant."
+        assert payload["messages"][1]["role"] == "user"
+        assert payload["temperature"] == 0.5
+        assert payload["max_tokens"] == 512
+        assert payload["seed"] == 42
+
+    def test_build_zai_payload_with_prompt(self):
+        adapter = ZaiModelAdapter()
+        req = ModelRequest(
+            provider=ModelProvider.ZAI,
+            model="zai-model",
+            prompt="Summarise the GDPR.",
+            temperature=0.3,
+            max_tokens=128,
+        )
+        payload = adapter._build_zai_payload(req)
+        assert payload["model"] == "zai-model"
+        assert len(payload["messages"]) == 1
+        assert payload["messages"][0]["role"] == "user"
+        assert payload["messages"][0]["content"] == "Summarise the GDPR."
+        assert payload["temperature"] == 0.3
+
+    def test_build_zai_payload_defaults(self):
+        adapter = ZaiModelAdapter()
+        req = ModelRequest(
+            provider=ModelProvider.ZAI,
+            model="zai-model",
+            messages=[ChatMessage(role="user", content="Hi")],
+        )
+        payload = adapter._build_zai_payload(req)
+        assert "temperature" not in payload
+        assert "max_tokens" not in payload
+        assert "seed" not in payload
+
+    def test_get_base_url_default(self, monkeypatch):
+        monkeypatch.delenv("ZAI_BASE_URL", raising=False)
+        adapter = ZaiModelAdapter()
+        assert adapter._get_base_url() == "https://z.ai/v1"
+
+    def test_get_base_url_from_env(self, monkeypatch):
+        monkeypatch.setenv("ZAI_BASE_URL", "https://custom.z.ai/api")
+        adapter = ZaiModelAdapter()
+        assert adapter._get_base_url() == "https://custom.z.ai/api"
+
+    def test_chat_endpoint_constructed_correctly(self, monkeypatch):
+        monkeypatch.setenv("ZAI_API_KEY", "test-key")
+        monkeypatch.setenv("ZAI_BASE_URL", "https://z.ai/v1")
+        adapter = ZaiModelAdapter()
+        url = f"{adapter._get_base_url()}{adapter._CHAT_COMPLETIONS_PATH}"
+        assert url == "https://z.ai/v1/chat/completions"
+
+
+class TestZaiTransportNoNetworkLeak:
+    """No real network calls are made in non-live mode, even when configured."""
+
+    def test_no_network_without_live_flag(self, monkeypatch):
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key")
+        monkeypatch.delenv("ORTUS_LIVE_HTTP", raising=False)
+        adapter = ZaiModelAdapter()
+        req = make_request(seed=1)
+        resp = adapter.generate(req)
+        assert resp.error is None
+        assert "[zai]" in resp.content
+
+    def test_extract_no_network_without_live_flag(self, monkeypatch):
+        monkeypatch.setenv("ZAI_API_KEY", "test-zai-key")
+        monkeypatch.delenv("ORTUS_LIVE_HTTP", raising=False)
+        adapter = ZaiModelAdapter()
+        schema = {"type": "object", "properties": {"a": {"type": "string"}}}
+        req = make_request(seed=1)
+        resp = adapter.extract(req, schema)
+        assert resp.error is None
+        assert resp.extracted is not None
+
+    def test_not_configured_always_safe(self, monkeypatch):
+        """Even with ORTUS_LIVE_HTTP=1, NOT_CONFIGURED path must be safe."""
+        monkeypatch.setenv("ORTUS_LIVE_HTTP", "1")
+        monkeypatch.delenv("ZAI_API_KEY", raising=False)
+        adapter = ZaiModelAdapter()
+        req = make_request(seed=1)
+        resp = adapter.generate(req)
+        assert resp.error == "NOT_CONFIGURED"
+
+
+class TestZaiParseChatCompletion:
+    """Parsing Z.ai API response format into ModelResponse."""
+
+    def test_parse_normal_response(self):
+        adapter = ZaiModelAdapter()
+        raw = {
+            "model": "zai-model",
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "delta": {"content": "Article 17 grants the right to erasure."},
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 20,
+                "completion_tokens": 15,
+            },
+        }
+        resp = adapter._parse_chatcompletion_response(raw, "req_test123")
+        assert resp.request_id == "req_test123"
+        assert resp.content == "Article 17 grants the right to erasure."
+        assert resp.finish_reason == "stop"
+        assert resp.usage.prompt_tokens == 20
+        assert resp.usage.completion_tokens == 15
+        assert resp.usage.total_tokens == 35
+        assert resp.model == "zai-model"
+
+    def test_parse_empty_choices(self):
+        adapter = ZaiModelAdapter()
+        raw = {"model": "zai-model", "choices": [], "usage": {}}
+        resp = adapter._parse_chatcompletion_response(raw, "req_abc")
+        assert resp.content == ""
+        assert resp.finish_reason == "stop"
+        assert resp.usage.total_tokens == 0
 
 
 # ---------------------------------------------------------------------------
@@ -2071,6 +2314,98 @@ class TestMiniMaxModelAdapterStream:
         assert len(errors) == 0
 
 
+class TestZaiModelAdapterStream:
+    """Z.ai adapter stream override — deterministic canned, no live calls."""
+
+    def test_zai_stream_not_configured_returns_empty(self, monkeypatch):
+        """No credentials → empty list (same as base class)."""
+        monkeypatch.delenv("ZAI_API_KEY", raising=False)
+        adapter = ZaiModelAdapter()
+        request = make_request()
+        events = adapter.stream(request)
+        assert events == []
+
+    def test_zai_stream_configured_returns_stream_events(self, monkeypatch):
+        """With credentials (no ORTUS_LIVE_HTTP) → deterministic stream."""
+        monkeypatch.setenv("ZAI_API_KEY", "test-key")
+        adapter = ZaiModelAdapter()
+        request = make_request(seed=7)
+        events = adapter.stream(request)
+        assert isinstance(events, list)
+        assert len(events) > 0
+        assert all(isinstance(e, StreamEvent) for e in events)
+
+    def test_zai_stream_event_structure(self, monkeypatch):
+        """Configured adapter: METADATA → N×CHUNK → DONE, indices contiguous."""
+        monkeypatch.setenv("ZAI_API_KEY", "test-key")
+        adapter = ZaiModelAdapter()
+        request = make_request(seed=33)
+        events = adapter.stream(request)
+
+        metadata = next(e for e in events if e.event_type == StreamEventType.METADATA)
+        chunks = [e for e in events if e.event_type == StreamEventType.CHUNK]
+        done = next(e for e in events if e.event_type == StreamEventType.DONE)
+
+        assert len(chunks) == 3
+        assert metadata.index == 0
+        assert chunks[0].index == 1
+        assert chunks[1].index == 2
+        assert chunks[2].index == 3
+        assert done.index == 4
+        indices = [e.index for e in events]
+        assert indices == sorted(indices)
+
+    def test_zai_stream_chunk_join(self, monkeypatch):
+        """Concatenated chunks reconstruct canned generate content."""
+        monkeypatch.setenv("ZAI_API_KEY", "zai-test-key")
+        adapter = ZaiModelAdapter()
+        request = make_request(seed=5)
+        events = adapter.stream(request)
+
+        chunks = [e for e in events if e.event_type == StreamEventType.CHUNK]
+        assembled = "".join(c.content for c in sorted(chunks, key=lambda e: e.index))
+
+        full_response = adapter.generate(request)
+        assert assembled == full_response.content
+
+    def test_zai_stream_deterministic(self, monkeypatch):
+        """Same request + seed → identical event sequences."""
+        monkeypatch.setenv("ZAI_API_KEY", "zai-key")
+        adapter = ZaiModelAdapter()
+        request = make_request(seed=11)
+
+        seq_a = adapter.stream(request)
+        seq_b = adapter.stream(request)
+
+        assert len(seq_a) == len(seq_b)
+        assert all(a.content == b.content for a, b in zip(seq_a, seq_b))
+        assert all(a.index == b.index for a, b in zip(seq_a, seq_b))
+
+    def test_zai_stream_different_seeds_different_chunks(self, monkeypatch):
+        """Different seed → different chunk content."""
+        monkeypatch.setenv("ZAI_API_KEY", "zai-key")
+        adapter = ZaiModelAdapter()
+        req1 = make_request(seed=1)
+        req2 = make_request(seed=2)
+
+        seq1 = adapter.stream(req1)
+        seq2 = adapter.stream(req2)
+
+        contents_1 = [e.content for e in seq1 if e.event_type == StreamEventType.CHUNK]
+        contents_2 = [e.content for e in seq2 if e.event_type == StreamEventType.CHUNK]
+        assert contents_1 != contents_2
+
+    def test_zai_stream_no_network(self, monkeypatch):
+        """ORTUS_LIVE_HTTP unset → no live HTTP transport invoked."""
+        monkeypatch.setenv("ZAI_API_KEY", "zai-key")
+        adapter = ZaiModelAdapter()
+        request = make_request(seed=9)
+        events = adapter.stream(request)
+        assert len(events) > 0
+        errors = [e for e in events if e.event_type == StreamEventType.ERROR]
+        assert len(errors) == 0
+
+
 class TestAdapterCapabilitiesStream:
     """All adapters advertise STREAM capability."""
 
@@ -2085,6 +2420,6 @@ class TestAdapterCapabilitiesStream:
         assert AdapterCapability.STREAM in caps
 
     def test_premium_adapters_include_stream(self):
-        for cls in (OpenAIModelAdapter, AnthropicModelAdapter, MiniMaxModelAdapter):
+        for cls in (OpenAIModelAdapter, AnthropicModelAdapter, MiniMaxModelAdapter, ZaiModelAdapter):
             adapter = cls()
             assert AdapterCapability.STREAM in adapter.capabilities()

@@ -112,3 +112,14 @@ python3 scripts/check_platform.py
 - `docs/PRAESIDIUM_MVP_RUNBOOK.md`
 - `docs/F3_OPERATOR_RUNBOOK.md`
 - `artifacts/PRAESIDIUM_MVP_READY.md`
+
+## 6. Intelligence source policy
+
+ORTUS enforces intelligence source agnosticism with governance invariance:
+
+- Any external or local model source can be plugged into the system.
+- All sources must pass the same DRK and PRAESIDIUM gating path.
+- No source can bypass E4 integration controls or E3 evidence requirements.
+- Final acceptance is based on replay parity, policy compliance, and artifact integrity.
+- Source identity is metadata, not authority.
+

@@ -54,3 +54,12 @@ This repository is the canonical implementation and documentation surface for:
 - Recoverability over speed shortcuts.
 - No release without verifiable gate evidence.
 - Public documentation must match implemented architecture state.
+
+## Intelligence source doctrine
+
+ORTUS is required to remain model and source agnostic. Platform governance must remain invariant as model capabilities change.
+
+This means:
+- any source can be connected,
+- no source can bypass DRK/PRAESIDIUM controls,
+- and release acceptance depends on evidence-linked, replayable outputs.

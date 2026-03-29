@@ -911,7 +911,7 @@
     return payload;
   }
 
-  function runIngest() {
+  async function runIngest() {
     const id = 'ingest';
     setBadge(id, 'running', 'RUNNING');
     setButtonState(id, true);
@@ -921,13 +921,43 @@
       setReqId(id, payload.request_id);
       // Show request in pane 1 while waiting
       setIngestPane(1, jsonHighlight(payload), '');
+
       if (typeof CONSOLE_MOCK_MODE !== 'undefined' && CONSOLE_MOCK_MODE) {
         setTimeout(() => simulateIngestResponse(id, payload), 800);
+        return;
       }
-    } catch(e) {
-      setBadge(id, 'fail', 'ERROR');
-      setIngestPane(1, 'Dispatch error: ' + e.message, '');
+
+      const apiBase = (window.ORTUS_API_BASE || 'http://127.0.0.1:8877').replace(/\/$/, '');
+      const apiKey = window.ORTUS_API_KEY || '';
+
+      const res = await fetch(apiBase + '/test-console/ingest-compile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(apiKey ? { 'ORTUS_API_KEY': apiKey } : {}),
+        },
+        body: JSON.stringify(payload.params),
+      });
+
+      const data = await res.json().catch(() => ({}));
       setButtonState(id, false);
+
+      if (!res.ok) {
+        setBadge(id, 'fail', 'FAIL');
+        setIngestPane(1, jsonHighlight(data), 'resp-fail');
+        setIngestPane(2, '— no compiled output —', 'resp-empty');
+        setIngestPane(3, '— no summary —', 'resp-empty');
+        return;
+      }
+
+      setIngestPane(1, jsonHighlight(data.normalized_source || data.normalized || data), 'resp-pass');
+      setIngestPane(2, jsonHighlight(data.compiled_rules || data.rules || []), 'resp-pass');
+      setIngestPane(3, jsonHighlight(data.conversion_summary || data.summary || {}), 'resp-pass');
+      setBadge(id, 'pass', 'PASS');
+    } catch(e) {
+      setButtonState(id, false);
+      setBadge(id, 'fail', 'ERROR');
+      setIngestPane(1, 'Dispatch error: ' + e.message, 'resp-fail');
     }
   }
 

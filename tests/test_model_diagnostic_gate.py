@@ -95,6 +95,38 @@ def high_error_rate_health() -> ProviderHealth:
     )
 
 
+@pytest.fixture
+def zai_health() -> ProviderHealth:
+    """Z.ai provider fully configured with key — READY."""
+    return ProviderHealth(
+        provider="zai",
+        auth_present=True,
+        transport_live=True,
+        contract_generate_ok=True,
+        determinism_ok=True,
+        latency_ms=300.0,
+        error_rate=0.0,
+        configured=True,
+        adapter_class="ZaiModelAdapter",
+    )
+
+
+@pytest.fixture
+def zai_not_configured_health() -> ProviderHealth:
+    """Z.ai provider missing API key — BLOCKED."""
+    return ProviderHealth(
+        provider="zai",
+        auth_present=False,
+        transport_live=False,
+        contract_generate_ok=False,
+        determinism_ok=False,
+        latency_ms=None,
+        error_rate=None,
+        configured=False,
+        adapter_class="ZaiModelAdapter",
+    )
+
+
 # ---------------------------------------------------------------------------
 # Test: ProviderHealth dataclass construction
 # ---------------------------------------------------------------------------
@@ -221,6 +253,18 @@ class TestRunChecks:
         assert lat_check.severity == "warn"
         assert "unknown" in lat_check.message
 
+    def test_zai_health_all_pass(self, zai_health):
+        checks = _run_checks(zai_health)
+        assert len(checks) == 6
+        for check in checks:
+            assert check.passed is True, f"Check {check.check.value} failed: {check.message}"
+
+    def test_zai_auth_missing_is_critical(self, zai_not_configured_health):
+        checks = _run_checks(zai_not_configured_health)
+        auth_check = next(c for c in checks if c.check == CheckType.AUTH_PRESENT)
+        assert auth_check.passed is False
+        assert auth_check.severity == "critical"
+
 
 # ---------------------------------------------------------------------------
 # Test: _provider_gate_status
@@ -283,7 +327,7 @@ class TestRunDiagnosticGate:
     def test_default_providers(self):
         result = run_diagnostic_gate()
         assert set(result.provider_results.keys()) == {
-            "openai", "anthropic", "minimax", "local", "mock"
+            "openai", "anthropic", "minimax", "local", "zai", "mock"
         }
 
     def test_mock_provider_healthy_no_env(self, monkeypatch):
@@ -316,6 +360,23 @@ class TestRunDiagnosticGate:
         pr = result.provider_results["minimax"]
         assert pr.status == GateStatus.BLOCKED
         assert pr.allow_reasoning is False
+
+    def test_zai_not_configured_is_blocked(self, monkeypatch):
+        """Z.ai without API key is BLOCKED."""
+        monkeypatch.delenv("ZAI_API_KEY", raising=False)
+        result = run_diagnostic_gate(providers=["zai"])
+        pr = result.provider_results["zai"]
+        assert pr.status == GateStatus.BLOCKED
+        assert pr.allow_reasoning is False
+
+    def test_zai_configured_is_degraded(self, monkeypatch):
+        """Z.ai with API key is DEGRADED (latency unknown) but allow_reasoning=True."""
+        monkeypatch.setenv("ZAI_API_KEY", "sk-zai-test-key-001")
+        result = run_diagnostic_gate(providers=["zai"])
+        pr = result.provider_results["zai"]
+        # auth and transport pass; latency=unknown triggers warn → DEGRADED
+        assert pr.status == GateStatus.DEGRADED
+        assert pr.allow_reasoning is True
 
     def test_strict_true_blocks_any_blocked_provider(self, monkeypatch):
         """With strict=True, any BLOCKED provider makes overall allow_reasoning=False."""

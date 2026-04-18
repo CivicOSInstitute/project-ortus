@@ -1,0 +1,82 @@
+{
+  "ir_type": "legal_ir",
+  "ir_version": "1.0.0",
+  "document_id": "test-doc-001",
+  "tenant_id": "municipality-of-springfield",
+  "source": {
+    "source_type": "ordinance",
+    "source_document_id": "ORD-2024-031",
+    "source_title": "Property Tax Exemption for Senior Citizens",
+    "source_jurisdiction": "Springfield, IL",
+    "effective_date": "2024-01-01",
+    "source_hash": "abababababababababababababababababababababababababababababababab"
+  },
+  "provisions": [
+    {
+      "provision_id": "prov_3_1_0",
+      "provision_type": "section",
+      "provision_order": 0,
+      "source_location": {
+        "section": "3.1",
+        "text_span_start": 0,
+        "text_span_end": 120,
+        "source_text": "Residents aged 65 or older with annual income below 0,000 are eligible for a property tax exemption."
+      },
+      "elements": [
+        {
+          "element_id": "elem_prov_3_1_0_0",
+          "element_type": "eligibility_condition",
+          "source_text": "aged 65 or older",
+          "conditions": [
+            {
+              "condition_id": "cond_elem_0_age",
+              "condition_type": "prerequisite",
+              "expression": {
+                "field": "applicant_age",
+                "operator": ">=",
+                "value": 65,
+                "unit": "years"
+              }
+            }
+          ],
+          "confidence": 0.98
+        },
+        {
+          "element_id": "elem_prov_3_1_0_1",
+          "element_type": "threshold",
+          "source_text": "annual income below 0,000",
+          "conditions": [
+            {
+              "condition_id": "cond_elem_1_income",
+              "condition_type": "boundary",
+              "expression": {
+                "field": "annual_income",
+                "operator": "<",
+                "value": 40000,
+                "unit": "USD"
+              }
+            }
+          ],
+          "confidence": 0.95
+        },
+        {
+          "element_id": "elem_prov_3_1_0_2",
+          "element_type": "entitlement",
+          "source_text": "eligible for a property tax exemption",
+          "confidence": 0.99
+        }
+      ],
+      "provenance": {
+        "source_document_id": "ORD-2024-031",
+        "source_hash": "abababababababababababababababababababababababababababababababab",
+        "extraction_method": "assisted_extraction",
+        "extracted_at": "2024-06-15T10:30:00.000000Z"
+      }
+    }
+  ],
+  "compilation_metadata": {
+    "total_provisions": 1,
+    "total_elements": 3,
+    "ambiguity_count": 0
+  }
+}

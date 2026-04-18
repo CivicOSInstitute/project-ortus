@@ -34,7 +34,7 @@ Primary references:
 - `src/c3_behavior_adapter.py`
 - `src/c4_evidence_emitter.py`
 
-### 3.3 DRK engine (neuro-symbolic deterministic kernel)
+### 3.3 DRK engine (deterministic reasoning kernel)
 
 - Staged deterministic pipeline: canonicalization, contract/quality/policy checks, provenance, verdict.
 - Explicit verdicts and reason-code taxonomy.

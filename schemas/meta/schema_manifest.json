@@ -4,6 +4,94 @@
   "generated_at": "2026-03-27T00:00:00Z",
   "schemas": [
     {
+      "schema_id": "https://ortus.civicos.ai/schemas/ir/legal_ir_document.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/ir/legal_ir_document.schema.json",
+      "file_hash": "7a2e95e0cd4714cc",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.civicos.ai/schemas/ir/rule_ir_document.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/ir/rule_ir_document.schema.json",
+      "file_hash": "a26624e0a375bd67",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.civicos.ai/schemas/ir/trace_artifact.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/ir/trace_artifact.schema.json",
+      "file_hash": "e7f5d7f85247048c",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/cross_artifacts_check_request.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/cross_artifacts_check_request.schema.json",
+      "file_hash": "2cc871afc2612a99",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/cross_artifacts_check_response.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/cross_artifacts_check_response.schema.json",
+      "file_hash": "38d1bc657b1d6494",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/diagnostic_run_request.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/diagnostic_run_request.schema.json",
+      "file_hash": "2e85cf0b65de49dc",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/diagnostic_run_response.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/diagnostic_run_response.schema.json",
+      "file_hash": "be3c64ff1d9256d3",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/praesidium_run_request.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/praesidium_run_request.schema.json",
+      "file_hash": "609717eadbb7b3a6",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/praesidium_run_response.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/praesidium_run_response.schema.json",
+      "file_hash": "73cb5ab7bbe97b51",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/replay_check_request.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/replay_check_request.schema.json",
+      "file_hash": "01733624effcd5f9",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
+      "schema_id": "https://ortus.local/schemas/api/replay_check_response.schema.json",
+      "version": "1.0.0",
+      "file_path": "schemas/api/replay_check_response.schema.json",
+      "file_hash": "1d0ad5f0ef359a29",
+      "lane": null,
+      "version_source": "file"
+    },
+    {
       "schema_id": "https://ortus.local/schemas/artifact.schema.json",
       "version": "0.1.0",
       "file_path": "schemas/artifact.schema.json",

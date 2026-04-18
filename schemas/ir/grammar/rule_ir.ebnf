@@ -1,0 +1,211 @@
+(*
+  Rule IR (Dialect 2) — Formal Grammar
+  ORTUS Law-as-Code Compiler
+  Version: 1.0.0
+
+  Compiled evaluable rules produced by the Legal IR → Rule IR transformation.
+  Deterministic, self-contained, and directly consumable by the DRK pipeline.
+
+  Three verdict paths: accept, reject, needs_review.
+  Every condition traces back to a Legal IR element via source_element.
+*)
+
+rule_ir_document ::=
+  '{'
+    ir_type ','
+    ir_version ','
+    document_id ','
+    tenant_id ','
+    compilation_source ','
+    legal_ir_hash ','
+    rules ','
+    compilation_metadata
+  '}'
+
+(* --- Metadata --- *)
+
+ir_type         ::= '"rule_ir"'
+ir_version      ::= string
+document_id     ::= string    (* UUID v7 *)
+tenant_id       ::= string
+
+compilation_source ::=
+  '{'
+    source_legal_ir_id ','
+    transformation_pass ','
+    pass_version ','
+    compiled_at
+  '}'
+
+source_legal_ir_id  ::= string
+transformation_pass ::= string    (* e.g., "legal_to_rule_v1" *)
+pass_version        ::= string    (* Semver *)
+compiled_at         ::= iso8601_datetime
+
+legal_ir_hash ::= string    (* SHA-256 of source Legal IR canonical form *)
+
+(* --- Rules --- *)
+
+rules ::= '[' rule { ',' rule } ']'
+
+rule ::=
+  '{'
+    rule_id ','
+    rule_type ','
+    description ','
+    source_provision_ids ','
+    source_element_ids ','
+    evaluation ','
+    verdict_logic ','
+    priority ','
+    scope ','
+    provenance
+  '}'
+
+rule_id   ::= string    (* Deterministic: "rule_{source_provision}_{index}" *)
+rule_type ::=
+  '"exemption_evaluation"'
+  | '"eligibility_determination"'
+  | '"compliance_check"'
+  | '"threshold_evaluation"'
+  | '"temporal_validation"'
+  | '"conflict_resolution"'
+  | '"scope_determination"'
+
+description ::= string
+
+source_provision_ids ::= '[' string { ',' string } ']'
+source_element_ids   ::= '[' string { ',' string } ']'
+
+priority ::= integer    (* Higher = evaluated first. Exemptions get highest. *)
+
+(* --- Evaluation --- *)
+
+evaluation ::=
+  '{'
+    logic ','
+    conditions
+  '}'
+
+logic ::=
+  '"all_conditions_met"'
+  | '"any_condition_met"'
+  | '"majority_conditions_met"'
+  | '"weighted_threshold"'
+  | '"cascade"'
+
+conditions ::= '[' condition { ',' condition } ']'
+
+condition ::=
+  '{'
+    condition_id ','
+    field ','
+    operator ','
+    value ','
+    source_element ','
+    [weight ',']
+    confidence
+  '}'
+
+condition_id   ::= string
+field          ::= string    (* e.g., "applicant_age", "annual_income" *)
+operator       ::=
+  '"equals"'
+  | '"not_equals"'
+  | '"greater_than"'
+  | '"less_than"'
+  | '"greater_than_or_equal"'
+  | '"less_than_or_equal"'
+  | '"in"'
+  | '"not_in"'
+  | '"contains"'
+  | '"not_contains"'
+  | '"between"'
+  | '"exists"'
+  | '"not_exists"'
+
+value          ::= string | number | boolean | array
+source_element ::= string    (* Legal IR element_id — provenance link *)
+weight         ::= float     (* Required when logic = "weighted_threshold" *)
+confidence     ::= float     (* 0.0 to 1.0 *)
+
+(* --- Verdict Logic --- *)
+
+verdict_logic ::=
+  '{'
+    on_all_met ','
+    on_any_failed ','
+    on_ambiguous
+  '}'
+
+on_all_met    ::= verdict_outcome
+on_any_failed ::= verdict_outcome
+on_ambiguous  ::= verdict_outcome
+
+verdict_outcome ::=
+  '{'
+    verdict ','
+    reason_code
+  '}'
+
+verdict     ::= '"accept"' | '"reject"' | '"needs_review"'
+reason_code ::= string    (* e.g., "eligible_under_section_3", "income_exceeds_threshold" *)
+
+(* --- Scope --- *)
+
+scope ::=
+  '{'
+    municipality ','
+    jurisdiction ','
+    effective_date ','
+    [expiry_date]
+  '}'
+
+municipality   ::= string
+jurisdiction   ::= string
+effective_date ::= iso8601_date
+expiry_date    ::= iso8601_date
+
+(* --- Provenance --- *)
+
+provenance ::=
+  '{'
+    source_legal_ir_id ','
+    source_legal_ir_hash ','
+    transformation_pass ','
+    pass_version
+  '}'
+
+source_legal_ir_id   ::= string
+source_legal_ir_hash ::= string
+transformation_pass  ::= string
+pass_version         ::= string
+
+(* --- Compilation Metadata --- *)
+
+compilation_metadata ::=
+  '{'
+    total_rules ','
+    total_conditions ','
+    ambiguity_propagated_count ','
+    element_coverage ','
+    [warnings]
+  '}'
+
+total_rules                  ::= integer
+total_conditions             ::= integer
+ambiguity_propagated_count   ::= integer
+element_coverage             ::= float    (* 0.0 to 1.0 *)
+warnings                     ::= '[' string { ',' string } ']'
+
+(* --- Terminal Types --- *)
+
+string           ::= '""' character { character } '""'
+integer          ::= digit { digit }
+float            ::= digit { digit } '.' digit { digit }
+boolean          ::= '"true"' | '"false"'
+iso8601_date     ::= string    (* YYYY-MM-DD *)
+iso8601_datetime ::= string    (* YYYY-MM-DDTHH:MM:SS.ssssssZ *)
+array            ::= '[' value { ',' value } ']'
+number           ::= integer | float
+digit            ::= '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'

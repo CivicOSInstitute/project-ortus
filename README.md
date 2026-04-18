@@ -5,7 +5,7 @@ Official domain: **civicos-institute.org**
 
 ## What it is
 
-ORTUS is a deterministic governance reasoning system with a built-in accountability architecture called PRAESIDIUM. It ships as a full stack: law-as-code compiler, synthetic citizen simulation, DRK engine (neuro-symbolic deterministic reasoning kernel), E4 Integration Gate, and E3 Evidence Ledger.
+ORTUS is a deterministic governance reasoning system with a built-in accountability architecture called PRAESIDIUM. It ships as a full stack: law-as-code compiler, synthetic citizen simulation, DRK engine (deterministic reasoning kernel), E4 Integration Gate, and E3 Evidence Ledger.
 
 ## Why it matters
 
@@ -13,7 +13,7 @@ Automated governance decisions must be explainable, reproducible, and auditable.
 
 ## What is novel
 
-1. **DRK engine.** A neuro-symbolic pipeline that produces replayable verdicts with explicit reason codes (`accept`, `reject`, `needs_review`). Replay parity is a first-class requirement, not an afterthought.
+1. **DRK engine.** A staged deterministic pipeline that produces replayable verdicts with explicit reason codes (`accept`, `reject`, `needs_review`). Replay parity is a first-class requirement, not an afterthought.
 2. **PRAESIDIUM accountability.** Five engines (TRM, EVE, POE, CCE, ALE) mapped directly into DRK execution, gate control, and ledger storage. Accountability is built in, not bolted on.
 3. **E4 Integration Gate and E3 Evidence Ledger.** A deny-by-default boundary control paired with an immutable artifact path. Cross-artifact consistency checks tie summaries, traces, gate verdicts, and ledger references together.
 
@@ -74,19 +74,31 @@ The build workflow follows a strict sequence: build, validate, verify, document,
 - `scripts/` - operational smoke and health scripts
 - `ops/runtime/` - **API service launch profiles — Docker Compose is the canonical deploy target**
 
-## Canonical architecture principle
+## Dual-Path Architecture
 
-### Intelligence Source Agnosticism and Governance Invariance
-ORTUS is source-agnostic by design. Any model or intelligence source may be connected, but no source can bypass DRK and PRAESIDIUM controls.
+ORTUS implements a dual-path architecture: probabilistic AI generates proposals, while a deterministic governance pipeline controls what the AI produces. **The AI generates. The governance architecture controls.**
 
-Decision acceptance is based on verifiable replay, policy compliance, and evidence integrity. It is never based on provider prestige or model branding.
+### Probabilistic Intelligence Layer
+Generative AI handles interpretation of natural language — policy text, citizen scenarios, unstructured regulatory language. All model outputs are treated as proposals.
 
-## Governance posture
+### Deterministic Governance Layer (DRK Pipeline)
+Once structured inputs enter the DRK pipeline, everything is deterministic. Rules are compiled, scenarios are bound, and verdicts are produced through staged, replayable execution with explicit reason codes. The same input always produces the same output.
 
-- Deterministic by default.
-- Fail-safe by default.
-- Evidence-bound outputs.
-- Auditability is a required output, not an optional add-on.
+### Intelligence Source Agnosticism
+ORTUS is source-agnostic by design. Any model or intelligence source may be connected, but no source can bypass DRK and PRAESIDIUM controls. Decision acceptance is based on verifiable replay, policy compliance, and evidence integrity — never on provider prestige or model branding.
+
+### MLIR-Powered Law-as-Code Compiler
+The compiler uses MLIR (Multi-Level Intermediate Representation) for formal, inspectable compilation of legal text into executable rules. Each compilation stage produces auditable IR artifacts that link to the evidence chain.
+
+## Design Principles
+
+- **Deterministic by default.** Equivalent inputs produce equivalent outputs. No hidden state, no probabilistic drift in governance decisions.
+- **Fail-safe by default.** Uncertain state, missing evidence, or policy ambiguity defaults to rejection. The system never guesses on behalf of the public.
+- **Deny-by-default integration.** The E4 Integration Gate blocks all inputs by default. Passage requires explicit, verifiable evidence.
+- **Provider-agnostic governance.** Any AI model or intelligence source may be connected. No source can bypass DRK and PRAESIDIUM controls. Governance remains invariant as models change.
+- **Evidence-bound outputs.** Every decision carries reason codes, deterministic traces, and audit artifacts. Auditability is structural, not optional.
+- **Controlled non-determinism.** Generative outputs are allowed for exploration and recommendation, but only deterministic, traceable, rule-bound outputs can be executed in public-service workflows.
+- **Build for scale.** The system is designed for concurrent operation across multiple municipalities with independent governance policies, high-volume decision throughput, and zero-downtime model swaps.
 
 ## License and security
 

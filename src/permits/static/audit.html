@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+  <title>Audit Trail · ORTUS Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="main" class="container">
+    <header class="page-header row-space">
+      <div>
+        <h1>Audit Trail</h1>
+        <p>Trace a case end-to-end — events, pre-check, decision, and the integrity chain.</p>
+      </div>
+      <div class="row">
+        <label class="row small" style="margin: 0; gap: 6px;">
+          <input type="checkbox" id="toggle-advanced" style="width:auto; min-height:0;">
+          <span>Advanced View</span>
+        </label>
+        <button id="btn-print" class="btn-secondary" type="button">Print Record</button>
+      </div>
+    </header>
+
+    <div id="alert-host"></div>
+
+    <section class="card" style="margin-bottom: 18px;">
+      <div class="card-body">
+        <div class="form-grid">
+          <div>
+            <label for="case-id">Case ID</label>
+            <input type="text" id="case-id" placeholder="permit:XXXXXXXX">
+          </div>
+          <div>
+            <label for="muni">Municipality</label>
+            <select id="muni"></select>
+          </div>
+        </div>
+        <div class="row" style="margin-top: 12px;">
+          <button id="btn-lookup" type="button">Load Audit Trail</button>
+          <button id="btn-scan" class="btn-secondary" type="button">Scan All Cases in Municipality</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="trail-host"></section>
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    ORTUS.ensureLogin(startApp);
+
+    function startApp() {
+      ORTUS.renderNav("audit");
+
+      const muniSelect = document.getElementById("muni");
+      ORTUS.KNOWN_TENANTS.forEach(t => {
+        const o = document.createElement("option");
+        o.value = t; o.textContent = t;
+        if (t === ORTUS.getTenant()) o.selected = true;
+        muniSelect.appendChild(o);
+      });
+      muniSelect.addEventListener("change", e => ORTUS.setTenant(e.target.value));
+      window.addEventListener("ortus:tenant-changed", e => { muniSelect.value = e.detail.tenant; });
+
+      document.getElementById("btn-lookup").addEventListener("click", loadAudit);
+      document.getElementById("btn-scan").addEventListener("click", scanCases);
+      document.getElementById("btn-print").addEventListener("click", () => window.print());
+      document.getElementById("toggle-advanced").addEventListener("change", applyAdvanced);
+
+      function applyAdvanced() {
+        const on = document.getElementById("toggle-advanced").checked;
+        document.querySelectorAll("[data-advanced-only]").forEach(el => {
+          el.classList.toggle("hidden", !on);
+        });
+      }
+
+      const alertHost = document.getElementById("alert-host");
+      const trailHost = document.getElementById("trail-host");
+
+      async function loadAudit() {
+        const caseId = document.getElementById("case-id").value.trim();
+        if (!caseId) {
+          ORTUS.showAlert(alertHost, "Enter a case_id to audit.", "error");
+          return;
+        }
+        ORTUS.clearAlert(alertHost);
+        trailHost.innerHTML = '<div class="card"><div class="card-body empty">Loading…</div></div>';
+        const muni = muniSelect.value;
+        try {
+          const [app, timeline, precheck] = await Promise.all([
+            ORTUS.apiFetch(`/api/v1/permits/${encodeURIComponent(caseId)}?municipality_id=${encodeURIComponent(muni)}`),
+            ORTUS.apiFetch(`/api/v1/permits/${encodeURIComponent(caseId)}/timeline?municipality_id=${encodeURIComponent(muni)}`)
+              .catch(() => ({ events: [] })),
+            ORTUS.apiFetch(`/api/v1/permits/${encodeURIComponent(caseId)}/precheck?municipality_id=${encodeURIComponent(muni)}`)
+              .catch(() => null),
+          ]);
+          renderTrail(app, timeline, precheck);
+          applyAdvanced();
+        } catch (err) {
+          trailHost.innerHTML = "";
+          ORTUS.showAlert(alertHost, "Lookup failed: " + err.message, "error");
+        }
+      }
+
+      async function scanCases() {
+        ORTUS.clearAlert(alertHost);
+        trailHost.innerHTML = '<div class="card"><div class="card-body empty">Scanning…</div></div>';
+        const muni = muniSelect.value;
+        try {
+          const data = await ORTUS.apiFetch(
+            `/api/v1/admin/permits?municipality_id=${encodeURIComponent(muni)}&page=1&page_size=200`,
+            { admin: true },
+          );
+          const apps = data.applications || [];
+          if (!apps.length) {
+            trailHost.innerHTML = '<div class="card"><div class="card-body empty">No cases in this municipality.</div></div>';
+            return;
+          }
+          trailHost.innerHTML = `
+            <div class="card">
+              <div class="card-header">Cases in ${ORTUS.escapeHtml(muni)}</div>
+              <div class="card-body">
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Case ID</th><th>Status</th><th>Type</th><th>Created</th><th></th></tr></thead>
+                    <tbody>${apps.map(a => `
+                      <tr>
+                        <td class="mono">${ORTUS.escapeHtml(a.case_id)}</td>
+                        <td>${ORTUS.statusBadge(a.status)}</td>
+                        <td>${ORTUS.escapeHtml(a.details?.permit_type || "")}</td>
+                        <td class="small muted">${ORTUS.escapeHtml(ORTUS.formatDate(a.created_at))}</td>
+                        <td><button class="btn-sm btn-secondary" data-case="${ORTUS.escapeHtml(a.case_id)}">Audit</button></td>
+                      </tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          `;
+          trailHost.querySelectorAll("button[data-case]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              document.getElementById("case-id").value = btn.dataset.case;
+              loadAudit();
+            });
+          });
+        } catch (err) {
+          trailHost.innerHTML = "";
+          ORTUS.showAlert(alertHost, "Scan failed: " + err.message, "error");
+        }
+      }
+
+      function renderTrail(app, timeline, precheck) {
+        const events = buildEvents(app, timeline, precheck);
+        const decision = app.decision;
+        const ir = app.ir_evaluation || (precheck && precheck.precheck) || {};
+
+        trailHost.innerHTML = `
+          <div class="stack">
+            <div class="card">
+              <div class="card-header row-space">
+                <span>Case ${ORTUS.escapeHtml(app.case_id)}</span>
+                ${ORTUS.statusBadge(app.status)}
+              </div>
+              <div class="card-body">
+                <dl class="kv">
+                  <dt>Municipality</dt><dd>${ORTUS.escapeHtml(app.municipality_id)}</dd>
+                  <dt>Permit Type</dt><dd>${ORTUS.escapeHtml(app.details?.permit_type || "")}</dd>
+                  <dt>Applicant</dt><dd>${ORTUS.escapeHtml(app.applicant?.full_name || "")}</dd>
+                  <dt>Address</dt><dd>${ORTUS.escapeHtml(app.property?.address || "")}</dd>
+                  <dt>Created</dt><dd>${ORTUS.escapeHtml(ORTUS.formatDate(app.created_at))}</dd>
+                  <dt>Updated</dt><dd>${ORTUS.escapeHtml(ORTUS.formatDate(app.updated_at))}</dd>
+                </dl>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">Event Timeline</div>
+              <div class="card-body">
+                ${events.length ? `<div class="timeline">${events.map(e => renderEvent(e)).join("")}</div>`
+                  : '<div class="empty">No events recorded.</div>'}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">Integrity Chain</div>
+              <div class="card-body">
+                <dl class="kv">
+                  <dt>Rule Reference</dt><dd class="mono">${ORTUS.escapeHtml(ir.rule_ir_id || decision?.rule_ir_id || "—")}</dd>
+                  <dt>Rule Integrity</dt><dd class="mono">${ORTUS.escapeHtml(ir.rule_ir_hash || decision?.rule_ir_hash || "—")}</dd>
+                  <dt>Source Integrity</dt><dd class="mono">${ORTUS.escapeHtml(ir.legal_ir_hash || decision?.legal_ir_hash || "—")}</dd>
+                  <dt>Decision Record</dt><dd class="mono">${ORTUS.escapeHtml(ir.evidence_bundle_id || decision?.evidence_bundle_id || "—")}</dd>
+                  <dt>Decision ID</dt><dd class="mono">${ORTUS.escapeHtml(decision?.decision_id || "—")}</dd>
+                </dl>
+                <div data-advanced-only class="hidden" style="margin-top: 14px;">
+                  <details><summary>Pre-check IR (raw)</summary>
+                    <pre class="json-view">${ORTUS.escapeHtml(ORTUS.jsonPretty(ir))}</pre>
+                  </details>
+                  ${decision ? `
+                  <details style="margin-top: 10px;"><summary>Decision (raw)</summary>
+                    <pre class="json-view">${ORTUS.escapeHtml(ORTUS.jsonPretty(decision))}</pre>
+                  </details>` : ""}
+                  <details style="margin-top: 10px;"><summary>Full case document</summary>
+                    <pre class="json-view">${ORTUS.escapeHtml(ORTUS.jsonPretty(app))}</pre>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildEvents(app, timeline, precheckResp) {
+        const events = [];
+        events.push({
+          kind: "created",
+          title: "Case created",
+          time: app.created_at,
+          body: `Type <strong>${ORTUS.escapeHtml(app.details?.permit_type || "")}</strong> submitted by ${ORTUS.escapeHtml(app.applicant?.full_name || "(unknown)")}.`,
+        });
+
+        const verdicts = (app.ir_evaluation?.rule_verdicts) || (precheckResp?.precheck?.rule_verdicts) || [];
+        if (verdicts.length) {
+          const lines = verdicts.map(v => {
+            const status = (v.verdict || v.status || "").toLowerCase();
+            const badge = (status === "pass" || status === "compliant") ? "pass"
+                        : (status === "fail" || status === "non_compliant" || status === "violation") ? "fail" : "";
+            return `<div>
+              <span class="badge badge-${badge}">${ORTUS.escapeHtml(status || "—")}</span>
+              <span class="mono small"> ${ORTUS.escapeHtml(v.rule_id || v.id || "—")}</span>
+              ${v.rationale ? `<div class="small muted">${ORTUS.escapeHtml(v.rationale)}</div>` : ""}
+            </div>`;
+          });
+          events.push({
+            kind: "precheck",
+            title: "Pre-check verdicts",
+            time: app.created_at,
+            body: lines.join(""),
+          });
+        }
+
+        const rawEvents = timeline?.events || app.events || [];
+        rawEvents.forEach(e => {
+          events.push({
+            kind: e.event_type || "event",
+            title: (e.event_type || "event").replaceAll("_", " "),
+            time: e.timestamp,
+            body: `<span class="small muted">actor: ${ORTUS.escapeHtml(e.actor || "—")}</span>`
+              + (e.details ? `<pre class="json-view hidden" data-advanced-only style="max-height:160px; margin-top:6px;">${ORTUS.escapeHtml(ORTUS.jsonPretty(e.details))}</pre>` : ""),
+          });
+        });
+
+        if (app.decision) {
+          const dec = String(app.decision.decision || "").toLowerCase();
+          const kind = dec === "denied" ? "denied" : "decision";
+          events.push({
+            kind,
+            title: `Decision — ${app.decision.decision}`,
+            time: app.decision.decided_at,
+            body: `<div>${ORTUS.escapeHtml(app.decision.rationale || "—")}</div>
+              <div class="small muted">by ${ORTUS.escapeHtml(app.decision.decided_by || "—")}</div>`,
+          });
+        }
+
+        events.sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+        return events;
+      }
+
+      function renderEvent(e) {
+        const kind = ORTUS.escapeHtml(e.kind || "event");
+        return `
+          <div class="timeline-item kind-${kind}">
+            <div class="timeline-head">${ORTUS.escapeHtml(e.title)}</div>
+            <div class="timeline-time">${ORTUS.escapeHtml(ORTUS.formatDate(e.time))}</div>
+            <div class="timeline-body">${e.body}</div>
+          </div>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 ## What it is
 
-ORTUS is a production-grade, deterministic governance reasoning system. It combines law-as-code compilation, synthetic citizen simulation, neuro-symbolic DRK execution, and PRAESIDIUM accountability in one verifiable architecture.
+ORTUS is a deterministic governance reasoning system in prototype stage, with a clear path to production readiness. It combines law-as-code compilation, synthetic citizen simulation, deterministic DRK execution, and PRAESIDIUM accountability in one verifiable architecture.
 
 ## Why it matters
 

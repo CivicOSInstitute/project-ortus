@@ -532,3 +532,178 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ---------------------------------------------------------------------------
+# IR compilation path (P1)
+# ---------------------------------------------------------------------------
+
+def compile_ir(
+    rule_ir_document: "RuleIRDocument",
+    rule_compiler_version: str = _VERSION,
+) -> dict[str, Any]:
+    """
+    Compile a Rule IR document into the legacy compilation result format.
+
+    This is the P1 integration path: RuleIRDocument (from the IR pipeline)
+    is converted into the same dict structure that compile_source() produces,
+    enabling seamless handoff to compiler_to_drk_bridge.evaluate_compiled_rules().
+
+    The existing compile_source() API is completely unchanged.
+
+    Parameters
+    ----------
+    rule_ir_document : RuleIRDocument
+        A compiled Rule IR document from the IR transformation pipeline.
+    rule_compiler_version : str
+        Version string for provenance.
+
+    Returns
+    -------
+    dict
+        Compilation result in the same shape as compile_source():
+        {
+          "source_id": ...,
+          "compilation_id": ...,
+          "compiled_at": ...,
+          "rule_compiler_version": ...,
+          "rules": [rule_dict, ...],
+          "rule_count": int,
+          "provenance": {...},
+          "source_summary": {...},
+          "ir_source": "rule_ir",   # flag: indicates IR origin
+        }
+
+    Notes
+    -----
+    - Rule IR conditions are mapped to legacy condition format.
+    - Verdict logic is preserved as rule metadata.
+    - Element provenance is carried through to section_ids.
+    - Deterministic: same RuleIRDocument always produces same output.
+    """
+    from src.ir.schemas.rule_ir_schema import RuleIRDocument as _RuleIRDoc
+
+    if not isinstance(rule_ir_document, _RuleIRDoc):
+        raise CompilationError("compile_ir requires a RuleIRDocument instance")
+
+    compiled_at = rule_ir_document.compilation_source.compiled_at
+    source_id = rule_ir_document.compilation_source.source_legal_ir_id
+
+    all_rules: list[dict[str, Any]] = []
+    tag_counts: dict[str, int] = {}
+    section_ids: set[str] = set()
+
+    for rule in rule_ir_document.rules:
+        # Map Rule IR conditions to legacy format
+        conditions = []
+        for cond in rule.evaluation.conditions:
+            conditions.append({
+                "field": cond.field,
+                "operator": cond.operator,
+                "value": cond.value,
+                "source_element": cond.source_element,
+                "confidence": cond.confidence,
+            })
+
+        # Collect section IDs
+        for sid in rule.source_provision_ids:
+            section_ids.add(sid)
+
+        # Build tags from rule type
+        tags = [rule.rule_type]
+
+        # Build provenance from Rule IR
+        provenance = {
+            "source_id": source_id,
+            "section_ids": rule.source_provision_ids,
+            "raw_digest": rule_ir_document.legal_ir_hash,
+            "normalizer_version": "ir_pipeline",
+            "rule_compiler_version": rule_compiler_version,
+            "compiled_at": compiled_at,
+            "section_fingerprint": hashlib.sha256(
+                _canonical_json(rule.source_element_ids).encode("utf-8")
+            ).hexdigest(),
+            "ir_document_id": rule_ir_document.document_id,
+            "ir_trace_id": rule_ir_document.compilation_source.transformation_pass,
+        }
+
+        # Determine effect from verdict logic
+        effect = "mandatory"
+        if rule.verdict_logic.on_all_met.verdict == "reject":
+            effect = "prohibited"
+
+        # Build legacy rule dict
+        rule_dict = {
+            "rule_id": rule.rule_id,
+            "rule_type": rule.rule_type,
+            "effect": effect,
+            "source_section": ",".join(rule.source_provision_ids),
+            "heading": rule.description,
+            "statement": rule.description,
+            "conditions": conditions,
+            "triggers": [],
+            "citations": [],
+            "tags": tags,
+            "provenance": provenance,
+            "version": rule_ir_document.ir_version,
+            "status": "active",
+            # Extended fields from IR (not in legacy but additive)
+            "verdict_logic": {
+                "on_all_met": {
+                    "verdict": rule.verdict_logic.on_all_met.verdict,
+                    "reason_code": rule.verdict_logic.on_all_met.reason_code,
+                },
+                "on_any_failed": {
+                    "verdict": rule.verdict_logic.on_any_failed.verdict,
+                    "reason_code": rule.verdict_logic.on_any_failed.reason_code,
+                },
+                "on_ambiguous": {
+                    "verdict": rule.verdict_logic.on_ambiguous.verdict,
+                    "reason_code": rule.verdict_logic.on_ambiguous.reason_code,
+                },
+            },
+            "source_element_ids": rule.source_element_ids,
+            "priority": rule.priority,
+        }
+
+        # Include metadata if present
+        if hasattr(rule, 'metadata') and rule.metadata:
+            rule_dict["ir_metadata"] = rule.metadata
+
+        for tag in tags:
+            tag_counts[tag] = tag_counts.get(tag, 0) + 1
+
+        all_rules.append(rule_dict)
+
+    # Build compilation fingerprint (deterministic)
+    compilation_fingerprint = {
+        "source_id": source_id,
+        "compiled_at": compiled_at,
+        "rule_count": len(all_rules),
+        "ir_document_id": rule_ir_document.document_id,
+    }
+    compilation_id = f"cmp_{_digest(compilation_fingerprint)[:16]}"
+
+    result: dict[str, Any] = {
+        "source_id": source_id,
+        "source_title": f"IR Compilation: {rule_ir_document.document_id}",
+        "compilation_id": compilation_id,
+        "compiled_at": compiled_at,
+        "rule_compiler_version": rule_compiler_version,
+        "rules": all_rules,
+        "rule_count": len(all_rules),
+        "provenance": {
+            "source_id": source_id,
+            "raw_digest": rule_ir_document.legal_ir_hash,
+            "normalizer_version": "ir_pipeline",
+            "rule_compiler_version": rule_compiler_version,
+        },
+        "source_summary": {
+            "section_count": len(section_ids),
+            "tag_counts": tag_counts,
+            "compiled_section_count": len(section_ids),
+        },
+        "ir_source": "rule_ir",
+    }
+
+    return result

@@ -1,0 +1,64 @@
+{
+  "ir_type": "legal_ir",
+  "ir_version": "1.0.0",
+  "document_id": "test-doc-002",
+  "tenant_id": "municipality-of-riverside",
+  "source": {
+    "source_type": "ordinance",
+    "source_document_id": "ORD-2024-015",
+    "source_title": "Business License Fee Schedule",
+    "source_jurisdiction": "Riverside, CA",
+    "effective_date": "2024-07-01",
+    "source_hash": "c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0"
+  },
+  "provisions": [
+    {
+      "provision_id": "prov_5_1_0",
+      "provision_type": "section",
+      "provision_order": 0,
+      "source_location": {
+        "section": "5.1",
+        "text_span_start": 0,
+        "text_span_end": 200,
+        "source_text": "Businesses with annual gross revenue exceeding 00,000 shall pay a licensing fee of ,500."
+      },
+      "elements": [
+        {
+          "element_id": "elem_prov_5_1_0_0",
+          "element_type": "threshold",
+          "source_text": "annual gross revenue exceeding 00,000",
+          "conditions": [
+            {
+              "condition_id": "cond_revenue_high",
+              "condition_type": "boundary",
+              "expression": {
+                "field": "annual_gross_revenue",
+                "operator": ">",
+                "value": 500000,
+                "unit": "USD"
+              }
+            }
+          ],
+          "confidence": 0.97
+        },
+        {
+          "element_id": "elem_prov_5_1_0_1",
+          "element_type": "obligation",
+          "source_text": "shall pay a licensing fee of ,500",
+          "confidence": 0.99
+        }
+      ],
+      "provenance": {
+        "source_document_id": "ORD-2024-015",
+        "source_hash": "c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0c3a0",
+        "extraction_method": "assisted_extraction",
+        "extracted_at": "2024-08-01T14:00:00.000000Z"
+      }
+    }
+  ],
+  "compilation_metadata": {
+    "total_provisions": 1,
+    "total_elements": 2,
+    "ambiguity_count": 0
+  }
+}

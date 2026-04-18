@@ -1,0 +1,416 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ortus.civicos.ai/schemas/ir/legal_ir_document.schema.json",
+  "title": "LegalIRDocument",
+  "description": "Dialect 1: Normalized legal representation. ORTUS Law-as-Code Compiler.",
+  "type": "object",
+  "required": [
+    "ir_type",
+    "ir_version",
+    "document_id",
+    "tenant_id",
+    "source",
+    "provisions",
+    "compilation_metadata"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ir_type": {
+      "type": "string",
+      "const": "legal_ir"
+    },
+    "ir_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "$ref": "#/definitions/source"
+    },
+    "provisions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/provision"
+      },
+      "minItems": 1
+    },
+    "compilation_metadata": {
+      "$ref": "#/definitions/compilation_metadata"
+    }
+  },
+  "definitions": {
+    "source": {
+      "type": "object",
+      "required": [
+        "source_type",
+        "source_document_id",
+        "source_title",
+        "source_jurisdiction",
+        "effective_date",
+        "source_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_type": {
+          "type": "string",
+          "enum": [
+            "statute",
+            "ordinance",
+            "regulation",
+            "policy",
+            "contract"
+          ]
+        },
+        "source_document_id": {
+          "type": "string"
+        },
+        "source_title": {
+          "type": "string"
+        },
+        "source_jurisdiction": {
+          "type": "string"
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "expiry_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "source_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "provision": {
+      "type": "object",
+      "required": [
+        "provision_id",
+        "provision_type",
+        "provision_order",
+        "source_location",
+        "elements",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provision_id": {
+          "type": "string"
+        },
+        "provision_type": {
+          "type": "string",
+          "enum": [
+            "section",
+            "subsection",
+            "paragraph",
+            "clause",
+            "schedule"
+          ]
+        },
+        "provision_order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_location": {
+          "$ref": "#/definitions/source_location"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/element"
+          }
+        },
+        "provenance": {
+          "$ref": "#/definitions/provenance"
+        },
+        "cross_references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/cross_reference"
+          }
+        }
+      }
+    },
+    "source_location": {
+      "type": "object",
+      "required": [
+        "section",
+        "text_span_start",
+        "text_span_end",
+        "source_text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "type": "string"
+        },
+        "text_span_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text_span_end": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_text": {
+          "type": "string"
+        }
+      }
+    },
+    "element": {
+      "type": "object",
+      "required": [
+        "element_id",
+        "element_type",
+        "source_text",
+        "confidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "element_id": {
+          "type": "string"
+        },
+        "element_type": {
+          "type": "string",
+          "enum": [
+            "definition",
+            "eligibility_condition",
+            "threshold",
+            "obligation",
+            "prohibition",
+            "entitlement",
+            "exemption",
+            "temporal_condition",
+            "cross_reference",
+            "scope_declaration"
+          ]
+        },
+        "source_text": {
+          "type": "string"
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/condition"
+          }
+        },
+        "cross_references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/cross_reference"
+          }
+        },
+        "ambiguity": {
+          "$ref": "#/definitions/ambiguity"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "required": [
+        "condition_id",
+        "condition_type",
+        "expression"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "condition_id": {
+          "type": "string"
+        },
+        "condition_type": {
+          "type": "string",
+          "enum": [
+            "prerequisite",
+            "qualifying",
+            "disqualifying",
+            "boundary",
+            "temporal"
+          ]
+        },
+        "expression": {
+          "$ref": "#/definitions/expression"
+        }
+      }
+    },
+    "expression": {
+      "type": "object",
+      "required": [
+        "field",
+        "operator",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "value": {},
+        "unit": {
+          "type": "string"
+        }
+      }
+    },
+    "ambiguity": {
+      "type": "object",
+      "required": [
+        "type",
+        "description",
+        "potential_interpretations",
+        "requires_resolution"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "semantic_vagueness",
+            "jurisdictional_conflict",
+            "contradictory_provisions",
+            "undefined_term",
+            "ambiguous_scope",
+            "missing_threshold"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "potential_interpretations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/interpretation"
+          }
+        },
+        "requires_resolution": {
+          "type": "boolean"
+        }
+      }
+    },
+    "interpretation": {
+      "type": "object",
+      "required": [
+        "interpretation_text",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "interpretation_text": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "precedent": {
+          "type": "string"
+        }
+      }
+    },
+    "cross_reference": {
+      "type": "object",
+      "required": [
+        "target_provision_id",
+        "target_document_id",
+        "relationship_type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "target_provision_id": {
+          "type": "string"
+        },
+        "target_document_id": {
+          "type": "string"
+        },
+        "relationship_type": {
+          "type": "string",
+          "enum": [
+            "depends_on",
+            "modifies",
+            "supersedes",
+            "exception_to",
+            "clarifies"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source_document_id",
+        "source_hash",
+        "extraction_method",
+        "extracted_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_document_id": {
+          "type": "string"
+        },
+        "source_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "extraction_method": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "assisted_extraction",
+            "automated_parsing"
+          ]
+        },
+        "extracted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "extractor_version": {
+          "type": "string"
+        }
+      }
+    },
+    "compilation_metadata": {
+      "type": "object",
+      "required": [
+        "total_provisions",
+        "total_elements",
+        "ambiguity_count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total_provisions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_elements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ambiguity_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0.0"
+}

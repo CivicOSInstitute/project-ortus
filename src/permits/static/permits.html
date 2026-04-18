@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+  <title>Permits · ORTUS Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="main" class="container">
+    <header class="page-header row-space">
+      <div>
+        <h1>Permit Dashboard</h1>
+        <p>Review applications, see pre-check results, and render decisions.</p>
+      </div>
+      <div class="row">
+        <button id="btn-export" class="btn-secondary" type="button">Export CSV</button>
+        <button id="btn-refresh" class="btn-secondary" type="button">Refresh</button>
+        <button id="btn-new" type="button">+ New Permit</button>
+      </div>
+    </header>
+
+    <div id="alert-host"></div>
+
+    <section class="card" style="margin-bottom: 18px;">
+      <div class="card-body">
+        <div class="row" style="gap: 16px;">
+          <div style="flex: 1 1 180px;">
+            <label for="filter-status">Status</label>
+            <select id="filter-status">
+              <option value="">All</option>
+              <option value="new">New</option>
+              <option value="in_review">In Review</option>
+              <option value="needs_info">Needs Info</option>
+              <option value="approved">Approved</option>
+              <option value="denied">Denied</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <div style="flex: 1 1 180px;">
+            <label for="filter-type">Permit Type</label>
+            <select id="filter-type">
+              <option value="">All</option>
+              <option value="fence">Fence</option>
+              <option value="shed">Shed</option>
+              <option value="window_replacement">Window Replacement</option>
+              <option value="garage_door_replacement">Garage Door Replacement</option>
+            </select>
+          </div>
+          <div style="flex: 2 1 240px;">
+            <label for="filter-search">Search (case ID or applicant name)</label>
+            <input type="text" id="filter-search" placeholder="e.g., permit:abc123 or Jane">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">Applications</div>
+      <div id="list-body"><div class="empty">Loading…</div></div>
+      <div id="pagination" class="pagination hidden">
+        <span class="info" id="pagination-info"></span>
+        <div class="controls">
+          <button id="btn-prev" class="btn-sm btn-secondary" type="button">Previous</button>
+          <span id="pagination-current" class="small muted"></span>
+          <button id="btn-next" class="btn-sm btn-secondary" type="button">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- New Permit modal -->
+  <div id="modal" class="hidden modal-backdrop" aria-labelledby="modal-title">
+    <div class="card" style="max-width: 760px; width: 100%;">
+      <div class="card-header row-space">
+        <span id="modal-title">New Permit Application</span>
+        <button id="modal-close" class="btn-sm btn-secondary" type="button" aria-label="Close dialog">Close</button>
+      </div>
+      <div class="card-body">
+        <div id="modal-alert"></div>
+        <form id="permit-form" autocomplete="off">
+          <div class="form-grid">
+            <div>
+              <label for="p-type">Permit Type</label>
+              <select id="p-type" required>
+                <option value="fence">Fence</option>
+                <option value="shed">Shed</option>
+                <option value="window_replacement">Window Replacement</option>
+                <option value="garage_door_replacement">Garage Door Replacement</option>
+              </select>
+            </div>
+            <div>
+              <label for="p-muni">Municipality</label>
+              <select id="p-muni" required></select>
+            </div>
+          </div>
+
+          <fieldset>
+            <legend>Applicant</legend>
+            <div class="form-grid">
+              <div><label for="a-id">Applicant ID</label><input type="text" id="a-id" required></div>
+              <div><label for="a-name">Full Name</label><input type="text" id="a-name" required></div>
+              <div><label for="a-addr">Address</label><input type="text" id="a-addr" required></div>
+              <div><label for="a-email">Email</label><input type="email" id="a-email"></div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Property</legend>
+            <div class="form-grid">
+              <div><label for="pr-parcel">Parcel ID</label><input type="text" id="pr-parcel" required></div>
+              <div><label for="pr-addr">Property Address</label><input type="text" id="pr-addr" required></div>
+              <div><label for="pr-zone">Zoning District</label><input type="text" id="pr-zone" value="R-1" required></div>
+              <div><label for="pr-lot">Lot Size (sqft)</label><input type="number" id="pr-lot" step="0.01"></div>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Details</legend>
+            <div class="form-row">
+              <label for="d-desc">Description</label>
+              <input type="text" id="d-desc" required>
+            </div>
+            <div id="type-specific"></div>
+          </fieldset>
+
+          <div class="row" style="margin-top: 18px;">
+            <button id="btn-submit" type="submit">Submit Application</button>
+            <button type="button" id="btn-cancel" class="btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="common.js"></script>
+  <script>
+    ORTUS.ensureLogin(startApp);
+
+    function startApp() {
+      ORTUS.renderNav("permits");
+
+      const alertHost = document.getElementById("alert-host");
+
+      let currentPage = 1;
+      const pageSize = 25;
+      let currentTotal = 0;
+      let currentSearchTimer = null;
+
+      document.getElementById("filter-status").addEventListener("change", () => { currentPage = 1; loadPermits(); });
+      document.getElementById("filter-type").addEventListener("change", () => { currentPage = 1; loadPermits(); });
+      document.getElementById("filter-search").addEventListener("input", () => {
+        clearTimeout(currentSearchTimer);
+        currentSearchTimer = setTimeout(() => { currentPage = 1; loadPermits(); }, 250);
+      });
+      document.getElementById("btn-refresh").addEventListener("click", () => loadPermits());
+      document.getElementById("btn-export").addEventListener("click", exportCsv);
+      document.getElementById("btn-prev").addEventListener("click", () => {
+        if (currentPage > 1) { currentPage--; loadPermits(); }
+      });
+      document.getElementById("btn-next").addEventListener("click", () => {
+        const maxPage = Math.max(1, Math.ceil(currentTotal / pageSize));
+        if (currentPage < maxPage) { currentPage++; loadPermits(); }
+      });
+      window.addEventListener("ortus:tenant-changed", () => { currentPage = 1; loadPermits(); });
+
+      const muniSelect = document.getElementById("p-muni");
+      ORTUS.KNOWN_TENANTS.forEach(t => {
+        const o = document.createElement("option");
+        o.value = t; o.textContent = t;
+        if (t === ORTUS.getTenant()) o.selected = true;
+        muniSelect.appendChild(o);
+      });
+
+      loadPermits();
+
+      async function loadPermits() {
+        const listBody = document.getElementById("list-body");
+        listBody.innerHTML = '<div class="empty">Loading…</div>';
+        ORTUS.clearAlert(alertHost);
+        const tenant = ORTUS.getTenant();
+        const status = document.getElementById("filter-status").value;
+        const permitType = document.getElementById("filter-type").value;
+        const search = document.getElementById("filter-search").value.trim();
+        const params = new URLSearchParams({
+          municipality_id: tenant,
+          page: String(currentPage),
+          page_size: String(pageSize),
+        });
+        if (status) params.set("status", status);
+        if (permitType) params.set("permit_type", permitType);
+        if (search) params.set("search", search);
+        try {
+          const data = await ORTUS.apiFetch(`/api/v1/admin/permits?${params}`, { admin: true });
+          currentTotal = Number(data.total || 0);
+          renderList(data.applications || []);
+          renderPagination();
+        } catch (err) {
+          listBody.innerHTML = "";
+          document.getElementById("pagination").classList.add("hidden");
+          ORTUS.showAlert(alertHost, "Failed to load permits: " + err.message, "error");
+        }
+      }
+
+      function renderPagination() {
+        const host = document.getElementById("pagination");
+        if (currentTotal === 0) {
+          host.classList.add("hidden");
+          return;
+        }
+        host.classList.remove("hidden");
+        const start = (currentPage - 1) * pageSize + 1;
+        const end = Math.min(currentTotal, currentPage * pageSize);
+        const maxPage = Math.max(1, Math.ceil(currentTotal / pageSize));
+        document.getElementById("pagination-info").textContent =
+          `Showing ${start}–${end} of ${currentTotal} result${currentTotal === 1 ? "" : "s"}`;
+        document.getElementById("pagination-current").textContent = `Page ${currentPage} of ${maxPage}`;
+        document.getElementById("btn-prev").disabled = currentPage <= 1;
+        document.getElementById("btn-next").disabled = currentPage >= maxPage;
+      }
+
+      function renderList(apps) {
+        const listBody = document.getElementById("list-body");
+        if (!apps.length) {
+          listBody.innerHTML = '<div class="empty">No applications match the current filters.</div>';
+          return;
+        }
+        listBody.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Case ID</th><th>Type</th><th>Applicant</th><th>Status</th><th>Created</th><th><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody>
+                ${apps.map(a => `
+                  <tr data-case="${ORTUS.escapeHtml(a.case_id)}" class="row-summary">
+                    <td class="mono">${ORTUS.escapeHtml(a.case_id)}</td>
+                    <td>${ORTUS.escapeHtml(a.details?.permit_type || a.permit_type || "")}</td>
+                    <td>${ORTUS.escapeHtml(a.applicant?.full_name || "")}</td>
+                    <td>${ORTUS.statusBadge(a.status)}</td>
+                    <td class="small muted">${ORTUS.escapeHtml(ORTUS.formatDate(a.created_at))}</td>
+                    <td><button class="btn-sm btn-secondary" data-case="${ORTUS.escapeHtml(a.case_id)}" data-action="open">Details</button></td>
+                  </tr>
+                  <tr class="row-detail hidden" data-detail="${ORTUS.escapeHtml(a.case_id)}">
+                    <td colspan="6" style="padding: 0; background: #f7f9fc;">
+                      <div class="card-body" id="detail-${ORTUS.escapeHtml(a.case_id)}"><div class="empty">Loading case…</div></div>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+        listBody.querySelectorAll("[data-action='open']").forEach(btn => {
+          btn.addEventListener("click", e => {
+            e.stopPropagation();
+            toggleDetail(btn.dataset.case);
+          });
+        });
+      }
+
+      async function toggleDetail(caseId) {
+        const row = document.querySelector(`tr.row-detail[data-detail="${CSS.escape(caseId)}"]`);
+        if (!row) return;
+        if (!row.classList.contains("hidden")) {
+          row.classList.add("hidden");
+          return;
+        }
+        row.classList.remove("hidden");
+        const body = document.getElementById("detail-" + caseId);
+        body.innerHTML = '<div class="empty">Loading case…</div>';
+        try {
+          const tenant = ORTUS.getTenant();
+          const data = await ORTUS.apiFetch(`/api/v1/permits/${encodeURIComponent(caseId)}?municipality_id=${encodeURIComponent(tenant)}`);
+          body.innerHTML = renderDetail(data);
+          wireDecisionButtons(body, caseId);
+        } catch (err) {
+          body.innerHTML = `<div class="alert alert-error">Failed to load case: ${ORTUS.escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      function renderDetail(a) {
+        const app = a || {};
+        const applicant = app.applicant || {};
+        const prop = app.property || {};
+        const details = app.details || {};
+        const precheck = app.ir_evaluation || {};
+        const verdicts = precheck.rule_verdicts || precheck.verdicts || [];
+        const decision = app.decision;
+
+        const passCount = verdicts.filter(v => isPass(v)).length;
+        const failCount = verdicts.filter(v => isFail(v)).length;
+        const totalRules = verdicts.length;
+        const daysOpen = ORTUS.daysSince(app.created_at);
+
+        const violations = verdicts.filter(v => isFail(v)).map(v => buildVerdictLine(v, details));
+
+        const detailEntries = Object.entries(details).filter(([k]) => !["permit_type"].includes(k));
+
+        return `
+          <div class="stack">
+            ${totalRules ? `
+              <div class="summary-strip" role="status">
+                <span><strong>${passCount}/${totalRules}</strong> rules passed</span>
+                ${failCount ? `<span class="violations">${failCount} violation${failCount === 1 ? "" : "s"}</span>` : ""}
+                ${daysOpen != null ? `<span>Open ${daysOpen} day${daysOpen === 1 ? "" : "s"}</span>` : ""}
+                ${violations.length ? `<div class="violations-list">${violations.map(v => ORTUS.escapeHtml(v)).join(" · ")}</div>` : ""}
+              </div>
+            ` : ""}
+            <div class="row-space">
+              <h3 style="margin:0;">Case ${ORTUS.escapeHtml(app.case_id)}</h3>
+              ${ORTUS.statusBadge(app.status)}
+            </div>
+            <div class="split" style="grid-template-columns: 1fr 1fr;">
+              <div class="card">
+                <div class="card-header">Applicant</div>
+                <div class="card-body">
+                  <dl class="kv">
+                    <dt>Name</dt><dd>${ORTUS.escapeHtml(applicant.full_name)}</dd>
+                    <dt>ID</dt><dd class="mono">${ORTUS.escapeHtml(applicant.applicant_id)}</dd>
+                    <dt>Address</dt><dd>${ORTUS.escapeHtml(applicant.address)}</dd>
+                    <dt>Email</dt><dd>${ORTUS.escapeHtml(applicant.email || "—")}</dd>
+                    <dt>Phone</dt><dd>${ORTUS.escapeHtml(applicant.phone || "—")}</dd>
+                  </dl>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-header">Property</div>
+                <div class="card-body">
+                  <dl class="kv">
+                    <dt>Parcel</dt><dd class="mono">${ORTUS.escapeHtml(prop.parcel_id)}</dd>
+                    <dt>Address</dt><dd>${ORTUS.escapeHtml(prop.address)}</dd>
+                    <dt>Zoning</dt><dd>${ORTUS.escapeHtml(prop.zoning_district)}</dd>
+                    <dt>Lot Size</dt><dd>${ORTUS.escapeHtml(prop.lot_size_sqft ?? "—")} sqft</dd>
+                    <dt>Corner Lot</dt><dd>${prop.is_corner_lot ? "Yes" : "No"}</dd>
+                    <dt>Historic District</dt><dd>${prop.is_historic_district ? "Yes" : "No"}</dd>
+                  </dl>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">Permit Details</div>
+              <div class="card-body">
+                <dl class="kv">
+                  <dt>Type</dt><dd>${ORTUS.escapeHtml(details.permit_type)}</dd>
+                  ${detailEntries.filter(([, v]) => v != null && v !== "").map(([k, v]) =>
+                    `<dt>${ORTUS.escapeHtml(k)}</dt><dd>${ORTUS.escapeHtml(typeof v === "object" ? JSON.stringify(v) : v)}</dd>`
+                  ).join("")}
+                </dl>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">Compliance Pre-Check</div>
+              <div class="card-body">
+                ${verdicts.length ? `
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>Rule</th><th>Result</th><th>Details</th></tr></thead>
+                      <tbody>${verdicts.map(v => `
+                        <tr>
+                          <td class="mono">${ORTUS.escapeHtml(v.rule_id || v.id || "—")}</td>
+                          <td>${renderVerdictBadge(v)}</td>
+                          <td class="small">${ORTUS.escapeHtml(buildVerdictLine(v, details) || v.rationale || v.reason || v.message || "—")}</td>
+                        </tr>`).join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                ` : '<div class="empty">No pre-check results available.</div>'}
+                <details style="margin-top: 10px;"><summary>Raw pre-check JSON</summary>
+                  <pre class="json-view">${ORTUS.escapeHtml(ORTUS.jsonPretty(precheck))}</pre>
+                </details>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">Decision</div>
+              <div class="card-body">
+                ${decision ? `
+                  <dl class="kv">
+                    <dt>Decision</dt><dd>${ORTUS.statusBadge(decision.decision)}</dd>
+                    <dt>Reason</dt><dd>${ORTUS.escapeHtml(decision.reason || "—")}</dd>
+                    <dt>Rationale</dt><dd>${ORTUS.escapeHtml(decision.rationale || "—")}</dd>
+                    <dt>Decided By</dt><dd>${ORTUS.escapeHtml(decision.decided_by || "—")}</dd>
+                    <dt>Decided At</dt><dd>${ORTUS.escapeHtml(ORTUS.formatDate(decision.decided_at))}</dd>
+                  </dl>
+                ` : renderDecisionPanel(app)}
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">Evidence Trail</div>
+              <div class="card-body">
+                <dl class="kv">
+                  <dt>Rule Reference</dt><dd class="mono">${ORTUS.escapeHtml(precheck.rule_ir_id || decision?.rule_ir_id || "—")}</dd>
+                  <dt>Rule Integrity Check</dt><dd class="mono">${ORTUS.escapeHtml(precheck.rule_ir_hash || decision?.rule_ir_hash || "—")}</dd>
+                  <dt>Source Document Integrity</dt><dd class="mono">${ORTUS.escapeHtml(precheck.legal_ir_hash || decision?.legal_ir_hash || "—")}</dd>
+                  <dt>Decision Record ID</dt><dd class="mono">${ORTUS.escapeHtml(precheck.evidence_bundle_id || decision?.evidence_bundle_id || "—")}</dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function isPass(v) {
+        const s = (v.verdict || v.status || "").toLowerCase();
+        return s === "pass" || s === "compliant";
+      }
+      function isFail(v) {
+        const s = (v.verdict || v.status || "").toLowerCase();
+        return s === "fail" || s === "non_compliant" || s === "violation";
+      }
+
+      function buildVerdictLine(v, details) {
+        // Prefer a fact-versus-threshold description. The rule_id usually
+        // names the field (e.g. fence_height_ft); if we can find that field
+        // in the submitted details we can show the actual value.
+        const ruleId = v.rule_id || v.id || "";
+        const threshold = v.threshold ?? v.expected;
+        const op = v.operator || v.op;
+        const field = v.field || ruleId.split(".").pop();
+        const actual = field && details ? details[field] : null;
+        const unit = v.unit || "";
+        const unitStr = unit ? " " + unit : "";
+        if (actual != null && threshold != null && op) {
+          if (isFail(v)) {
+            const direction = String(op).includes("<") ? "exceeds" : "violates";
+            return `${field}: ${actual}${unitStr} ${direction} ${String(op).includes("<") ? "maximum" : "threshold"} ${threshold}${unitStr}`;
+          }
+          if (isPass(v)) {
+            return `${field}: ${actual}${unitStr} — within ${threshold}${unitStr} limit`;
+          }
+        }
+        return v.rationale || v.reason || v.message || "";
+      }
+
+      function renderVerdictBadge(v) {
+        const status = (v.verdict || v.status || "").toLowerCase();
+        if (["pass", "compliant"].includes(status)) return '<span class="badge badge-pass">pass</span>';
+        if (["fail", "non_compliant", "violation"].includes(status)) return '<span class="badge badge-fail">fail</span>';
+        return `<span class="badge">${ORTUS.escapeHtml(status || "—")}</span>`;
+      }
+
+      function renderDecisionPanel(app) {
+        const status = (app.status || "").toLowerCase();
+        if (status === "new") {
+          return `
+            <p class="muted">Move this case into review before rendering a decision.</p>
+            <button class="btn-sm" data-panel-action="review" data-case="${ORTUS.escapeHtml(app.case_id)}">Move to Review</button>
+          `;
+        }
+        if (status === "in_review" || status === "needs_info") {
+          const cid = ORTUS.escapeHtml(app.case_id);
+          return `
+            <div class="form-row">
+              <label for="rat-${cid}">Decision Rationale <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span></label>
+              <textarea id="rat-${cid}" rows="3" required placeholder="Document the rationale for approval or denial..." aria-describedby="rat-help-${cid}"></textarea>
+              <div id="rat-help-${cid}" class="small muted">This will be recorded in the permanent audit trail.</div>
+            </div>
+            <div class="row">
+              <button class="btn-success btn-sm" data-panel-action="approve" data-case="${cid}" disabled>Approve</button>
+              <button class="btn-danger btn-sm" data-panel-action="deny" data-case="${cid}" disabled>Deny</button>
+            </div>
+            <div class="form-row" style="margin-top:14px;">
+              <label for="info-${cid}">Information Request Message</label>
+              <textarea id="info-${cid}" rows="2" placeholder="What additional information should the applicant provide?"></textarea>
+            </div>
+            <div class="row">
+              <button class="btn-sm btn-secondary" data-panel-action="request-info" data-case="${cid}">Request Info</button>
+            </div>
+          `;
+        }
+        return '<div class="muted">No decision actions available for this status.</div>';
+      }
+
+      function wireDecisionButtons(scope, caseId) {
+        const escId = CSS.escape(caseId);
+        const ratInput = scope.querySelector(`#rat-${escId}`);
+        const approveBtn = scope.querySelector(`[data-panel-action="approve"][data-case="${escId}"]`);
+        const denyBtn = scope.querySelector(`[data-panel-action="deny"][data-case="${escId}"]`);
+        if (ratInput && (approveBtn || denyBtn)) {
+          const sync = () => {
+            const hasText = ratInput.value.trim().length > 0;
+            if (approveBtn) approveBtn.disabled = !hasText;
+            if (denyBtn) denyBtn.disabled = !hasText;
+          };
+          ratInput.addEventListener("input", sync);
+          sync();
+        }
+
+        scope.querySelectorAll("[data-panel-action]").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            const action = btn.dataset.panelAction;
+            const rationale = ratInput?.value.trim() || "";
+            const infoRequest = scope.querySelector(`#info-${escId}`)?.value.trim() || "";
+            const clerk = ORTUS.getClerkName() || "admin";
+
+            try {
+              if (action === "review") {
+                await ORTUS.apiFetch(`/api/v1/admin/permits/${encodeURIComponent(caseId)}/review`, {
+                  method: "POST", admin: true, body: { staff_id: clerk },
+                });
+              } else if (action === "approve" || action === "deny") {
+                if (!rationale) {
+                  ORTUS.showAlert(alertHost, "Decision rationale is required.", "error");
+                  return;
+                }
+                if (action === "deny") {
+                  const ok = window.confirm(
+                    "Are you sure you want to deny this application? The applicant will be notified."
+                  );
+                  if (!ok) return;
+                }
+                await ORTUS.apiFetch(`/api/v1/admin/permits/${encodeURIComponent(caseId)}/decide`, {
+                  method: "POST", admin: true, body: { decision: action, rationale, staff_id: clerk },
+                });
+              } else if (action === "request-info") {
+                await ORTUS.apiFetch(`/api/v1/admin/permits/${encodeURIComponent(caseId)}/request-info`, {
+                  method: "POST", admin: true,
+                  body: {
+                    staff_id: clerk,
+                    info_requested: infoRequest || "Please provide additional information.",
+                  },
+                });
+              }
+              await loadPermits();
+              ORTUS.showAlert(alertHost, `Action '${action}' completed.`, "success");
+            } catch (err) {
+              ORTUS.showAlert(alertHost, `Action failed: ${err.message}`, "error");
+            }
+          });
+        });
+      }
+
+      // CSV export -----------------------------------------------------------
+
+      async function exportCsv() {
+        ORTUS.clearAlert(alertHost);
+        const tenant = ORTUS.getTenant();
+        try {
+          const params = new URLSearchParams({
+            municipality_id: tenant,
+            page: "1",
+            page_size: "10000",
+          });
+          const status = document.getElementById("filter-status").value;
+          const permitType = document.getElementById("filter-type").value;
+          const search = document.getElementById("filter-search").value.trim();
+          if (status) params.set("status", status);
+          if (permitType) params.set("permit_type", permitType);
+          if (search) params.set("search", search);
+          const data = await ORTUS.apiFetch(`/api/v1/admin/permits?${params}`, { admin: true });
+          const apps = data.applications || [];
+          const csv = buildCsv(apps);
+          const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `permits-${tenant}-${new Date().toISOString().slice(0, 10)}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          ORTUS.showAlert(alertHost, `Exported ${apps.length} record${apps.length === 1 ? "" : "s"}.`, "success");
+        } catch (err) {
+          ORTUS.showAlert(alertHost, "Export failed: " + err.message, "error");
+        }
+      }
+
+      function buildCsv(apps) {
+        const headers = [
+          "Case ID", "Type", "Applicant", "Address",
+          "Status", "Created Date", "Decision", "Decision Date",
+        ];
+        const rows = apps.map(a => [
+          a.case_id || "",
+          a.details?.permit_type || "",
+          a.applicant?.full_name || "",
+          a.property?.address || "",
+          a.status || "",
+          a.created_at || "",
+          a.decision?.decision || "",
+          a.decision?.decided_at || "",
+        ]);
+        return [headers, ...rows].map(csvRow).join("\r\n");
+      }
+
+      function csvRow(fields) {
+        return fields.map(f => {
+          const s = String(f ?? "");
+          // Prefix leading characters the spreadsheet would interpret as a
+          // formula. This blocks CSV-injection when the export is opened in
+          // Excel without stripping data otherwise.
+          const safe = /^[=+\-@]/.test(s) ? "'" + s : s;
+          if (/[",\r\n]/.test(safe)) {
+            return '"' + safe.replaceAll('"', '""') + '"';
+          }
+          return safe;
+        }).join(",");
+      }
+
+      // Modal ---------------------------------------------------------------
+      const modal = document.getElementById("modal");
+      ORTUS.addModalA11y(modal, { labelledBy: "modal-title", onClose: closeModal });
+
+      document.getElementById("btn-new").addEventListener("click", openModal);
+      document.getElementById("btn-cancel").addEventListener("click", closeModal);
+      document.getElementById("modal-close").addEventListener("click", closeModal);
+      document.getElementById("p-type").addEventListener("change", renderTypeSpecific);
+      renderTypeSpecific();
+
+      function openModal() {
+        muniSelect.value = ORTUS.getTenant();
+        modal.classList.remove("hidden");
+      }
+      function closeModal() {
+        modal.classList.add("hidden");
+        document.getElementById("modal-alert").innerHTML = "";
+      }
+
+      function renderTypeSpecific() {
+        const type = document.getElementById("p-type").value;
+        const host = document.getElementById("type-specific");
+        if (type === "fence") {
+          host.innerHTML = `
+            <div class="form-grid">
+              <div><label for="f-height">Fence Height (ft)</label><input type="number" id="f-height" step="0.1" required></div>
+              <div><label for="f-material">Material</label>
+                <select id="f-material" required>
+                  <option value="cedar">Cedar</option><option value="vinyl">Vinyl</option>
+                  <option value="chain_link">Chain Link</option><option value="wrought_iron">Wrought Iron</option>
+                </select>
+              </div>
+              <div><label for="f-location">Location</label>
+                <select id="f-location" required>
+                  <option value="rear">Rear</option><option value="side">Side</option>
+                  <option value="front">Front</option><option value="corner">Corner</option>
+                </select>
+              </div>
+            </div>`;
+        } else if (type === "shed") {
+          host.innerHTML = `
+            <div class="form-grid">
+              <div><label for="s-size">Shed Size (sqft)</label><input type="number" id="s-size" step="0.1" required></div>
+              <div><label for="s-setback">Distance From Property Line (ft)</label><input type="number" id="s-setback" step="0.1" required></div>
+            </div>`;
+        } else if (type === "window_replacement") {
+          host.innerHTML = `
+            <div class="form-grid">
+              <div><label for="w-count">Window Count</label><input type="number" id="w-count" required></div>
+              <div><label for="w-location">Location</label>
+                <select id="w-location" required>
+                  <option value="front_facade">Front Facade</option>
+                  <option value="side">Side</option>
+                  <option value="rear">Rear</option>
+                </select>
+              </div>
+              <div><label for="w-historic">Historic Window Style</label>
+                <select id="w-historic"><option value="false">No</option><option value="true">Yes</option></select>
+              </div>
+            </div>`;
+        } else {
+          host.innerHTML = `
+            <div class="form-grid">
+              <div><label for="g-street">Garage Door Faces Street</label>
+                <select id="g-street"><option value="false">No</option><option value="true">Yes</option></select>
+              </div>
+              <div><label for="g-material">Material</label><input type="text" id="g-material"></div>
+            </div>`;
+        }
+      }
+
+      document.getElementById("permit-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        const modalAlert = document.getElementById("modal-alert");
+        modalAlert.innerHTML = "";
+        const type = document.getElementById("p-type").value;
+        const muni = muniSelect.value;
+        const payload = {
+          municipality_id: muni,
+          applicant: {
+            applicant_id: val("a-id"),
+            full_name: val("a-name"),
+            address: val("a-addr"),
+            email: val("a-email") || null,
+            municipality_id: muni,
+          },
+          property: {
+            parcel_id: val("pr-parcel"),
+            address: val("pr-addr"),
+            zoning_district: val("pr-zone"),
+            lot_size_sqft: numOrNull("pr-lot"),
+          },
+          details: {
+            permit_type: type,
+            description: val("d-desc"),
+          },
+        };
+        if (type === "fence") {
+          payload.details.fence_height_ft = numOrNull("f-height");
+          payload.details.fence_material = val("f-material");
+          payload.details.fence_location = val("f-location");
+        } else if (type === "shed") {
+          payload.details.shed_size_sqft = numOrNull("s-size");
+          payload.details.shed_distance_from_property_line_ft = numOrNull("s-setback");
+        } else if (type === "window_replacement") {
+          payload.details.window_count = numOrNull("w-count");
+          payload.details.window_location = val("w-location");
+          payload.details.is_historic_window_style = val("w-historic") === "true";
+        } else {
+          payload.details.garage_door_facing_street = val("g-street") === "true";
+          payload.details.garage_door_material = val("g-material") || null;
+        }
+        try {
+          const res = await ORTUS.apiFetch("/api/v1/permits", { method: "POST", body: payload });
+          ORTUS.showAlert(alertHost, `Created case ${res.case_id} (status: ${res.status}).`, "success");
+          closeModal();
+          await loadPermits();
+        } catch (err) {
+          ORTUS.showAlert(document.getElementById("modal-alert"), "Submit failed: " + err.message, "error");
+        }
+      });
+
+      function val(id) { return (document.getElementById(id)?.value || "").trim(); }
+      function numOrNull(id) {
+        const v = val(id);
+        if (v === "") return null;
+        const n = Number(v);
+        return Number.isNaN(n) ? null : n;
+      }
+    }
+  </script>
+</body>
+</html>

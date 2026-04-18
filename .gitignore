@@ -1,12 +1,6 @@
-# Python cache/runtime
 __pycache__/
-*.py[cod]
+*.pyc
 .pytest_cache/
-
-# Local env/tooling noise
-.DS_Store
-.env
-.venv/
-
-# Local temp artifacts
+*.egg-info/
 tmp/
+.env

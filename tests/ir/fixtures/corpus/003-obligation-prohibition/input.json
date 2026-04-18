@@ -1,0 +1,82 @@
+{
+  "ir_type": "legal_ir",
+  "ir_version": "1.0.0",
+  "document_id": "test-doc-003",
+  "tenant_id": "municipality-of-oakville",
+  "source": {
+    "source_type": "ordinance",
+    "source_document_id": "ORD-2024-042",
+    "source_title": "Zoning Permit Requirements",
+    "source_jurisdiction": "Oakville, WA",
+    "effective_date": "2024-03-01",
+    "source_hash": "d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1"
+  },
+  "provisions": [
+    {
+      "provision_id": "prov_2_3_0",
+      "provision_type": "section",
+      "provision_order": 0,
+      "source_location": {
+        "section": "2.3",
+        "text_span_start": 0,
+        "text_span_end": 250,
+        "source_text": "Property owners within 200 feet of a protected wetland area shall obtain an environmental impact assessment before constructing any structure. Construction is prohibited within 50 feet of the wetland boundary."
+      },
+      "elements": [
+        {
+          "element_id": "elem_prov_2_3_0_0",
+          "element_type": "eligibility_condition",
+          "source_text": "within 200 feet of a protected wetland area",
+          "conditions": [
+            {
+              "condition_id": "cond_distance_assess",
+              "condition_type": "prerequisite",
+              "expression": {
+                "field": "distance_to_wetland_feet",
+                "operator": "<=",
+                "value": 200,
+                "unit": "feet"
+              }
+            }
+          ],
+          "confidence": 0.94
+        },
+        {
+          "element_id": "elem_prov_2_3_0_1",
+          "element_type": "obligation",
+          "source_text": "shall obtain an environmental impact assessment",
+          "confidence": 0.97
+        },
+        {
+          "element_id": "elem_prov_2_3_0_2",
+          "element_type": "prohibition",
+          "source_text": "Construction is prohibited within 50 feet of the wetland boundary",
+          "conditions": [
+            {
+              "condition_id": "cond_distance_prohibit",
+              "condition_type": "disqualifying",
+              "expression": {
+                "field": "distance_to_wetland_feet",
+                "operator": "<=",
+                "value": 50,
+                "unit": "feet"
+              }
+            }
+          ],
+          "confidence": 0.99
+        }
+      ],
+      "provenance": {
+        "source_document_id": "ORD-2024-042",
+        "source_hash": "d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1d4b1",
+        "extraction_method": "manual",
+        "extracted_at": "2024-04-10T09:15:00.000000Z"
+      }
+    }
+  ],
+  "compilation_metadata": {
+    "total_provisions": 1,
+    "total_elements": 3,
+    "ambiguity_count": 0
+  }
+}

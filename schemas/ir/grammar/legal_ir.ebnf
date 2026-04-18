@@ -1,0 +1,238 @@
+(*
+  Legal IR (Dialect 1) — Formal Grammar
+  ORTUS Law-as-Code Compiler
+  Version: 1.0.0
+
+  This grammar defines the structure of normalized legal representations.
+  Every provision from source legal text is decomposed into typed elements
+  with full provenance and cross-reference tracking.
+
+  Ambiguity is a first-class attribute. Ambiguous elements are never
+  silently resolved — they propagate as needs_review through the pipeline.
+*)
+
+legal_ir_document ::=
+  '{'
+    ir_type ','
+    ir_version ','
+    document_id ','
+    tenant_id ','
+    source ','
+    provisions ','
+    compilation_metadata
+  '}'
+
+(* --- Metadata --- *)
+
+ir_type         ::= '"legal_ir"'
+ir_version      ::= string
+document_id     ::= string    (* UUID v7, time-sortable *)
+tenant_id       ::= string    (* Municipality identifier *)
+
+source ::=
+  '{'
+    source_type ','
+    source_document_id ','
+    source_title ','
+    source_jurisdiction ','
+    effective_date ','
+    [expiry_date ',']
+    source_hash
+  '}'
+
+source_type         ::= '"statute" | "ordinance" | "regulation" | "policy" | "contract"'
+source_document_id  ::= string
+source_title        ::= string
+source_jurisdiction ::= string
+effective_date      ::= iso8601_date
+expiry_date         ::= iso8601_date
+source_hash         ::= string    (* SHA-256 of source document *)
+
+(* --- Provisions --- *)
+
+provisions ::= '[' provision { ',' provision } ']'
+
+provision ::=
+  '{'
+    provision_id ','
+    provision_type ','
+    provision_order ','
+    source_location ','
+    elements ','
+    provenance ','
+    [cross_references]
+  '}'
+
+provision_id   ::= string    (* Deterministic: "prov_{section}_{index}" *)
+provision_type ::= '"section" | "subsection" | "paragraph" | "clause" | "schedule"'
+provision_order ::= integer   (* Ordinal position in source document *)
+
+(* --- Source Location (Character-Level Provenance) --- *)
+
+source_location ::=
+  '{'
+    section ','
+    text_span_start ','
+    text_span_end ','
+    source_text
+  '}'
+
+section         ::= string    (* e.g., "3.2.1" *)
+text_span_start ::= integer   (* Character offset in source document *)
+text_span_end   ::= integer
+source_text     ::= string    (* Exact text from source *)
+
+(* --- Elements --- *)
+
+elements ::= '[' element { ',' element } ']'
+
+element ::=
+  '{'
+    element_id ','
+    element_type ','
+    source_text ','
+    [conditions ',']
+    [cross_references ',']
+    [ambiguity ',']
+    confidence
+  '}'
+
+element_id   ::= string    (* Deterministic: "elem_{provision_id}_{index}" *)
+element_type ::=
+  '"definition"'
+  | '"eligibility_condition"'
+  | '"threshold"'
+  | '"obligation"'
+  | '"prohibition"'
+  | '"entitlement"'
+  | '"exemption"'
+  | '"temporal_condition"'
+  | '"cross_reference"'
+  | '"scope_declaration"'
+
+confidence ::= float    (* 0.0 to 1.0, extraction confidence *)
+
+(* --- Conditions --- *)
+
+conditions ::= '[' condition { ',' condition } ']'
+
+condition ::=
+  '{'
+    condition_id ','
+    condition_type ','
+    expression
+  '}'
+
+condition_id   ::= string
+condition_type ::=
+  '"prerequisite"'
+  | '"qualifying"'
+  | '"disqualifying"'
+  | '"boundary"'
+  | '"temporal"'
+
+expression ::=
+  '{'
+    field ','
+    operator ','
+    value ','
+    [unit]
+  '}'
+
+field    ::= string    (* e.g., "applicant_age", "annual_income" *)
+operator ::= string    (* e.g., ">=", "==", "in", "between" *)
+value    ::= string | number | boolean | array
+unit     ::= string    (* e.g., "years", "USD", "days" — optional *)
+
+(* --- Ambiguity --- *)
+
+ambiguity ::=
+  '{'
+    ambiguity_type ','
+    description ','
+    potential_interpretations ','
+    requires_resolution
+  '}'
+
+ambiguity_type ::=
+  '"semantic_vagueness"'
+  | '"jurisdictional_conflict"'
+  | '"contradictory_provisions"'
+  | '"undefined_term"'
+  | '"ambiguous_scope"'
+  | '"missing_threshold"'
+
+description               ::= string
+potential_interpretations  ::= '[' interpretation { ',' interpretation } ']'
+requires_resolution       ::= boolean
+
+interpretation ::=
+  '{'
+    interpretation_text ','
+    source ','
+    [precedent]
+  '}'
+
+interpretation_text ::= string
+source              ::= string
+precedent           ::= string    (* Optional citation to case law or guidance *)
+
+(* --- Provenance --- *)
+
+provenance ::=
+  '{'
+    source_document_id ','
+    source_hash ','
+    extraction_method ','
+    extracted_at ','
+    [extractor_version]
+  '}'
+
+extraction_method  ::= '"manual" | "assisted_extraction" | "automated_parsing"'
+extracted_at       ::= iso8601_datetime
+extractor_version  ::= string    (* Semver of extraction tool *)
+
+(* --- Cross References --- *)
+
+cross_references ::= '[' cross_ref { ',' cross_ref } ']'
+
+cross_ref ::=
+  '{'
+    target_provision_id ','
+    target_document_id ','
+    relationship_type
+  '}'
+
+relationship_type ::=
+  '"depends_on"'
+  | '"modifies"'
+  | '"supersedes"'
+  | '"exception_to"'
+  | '"clarifies"'
+
+(* --- Compilation Metadata --- *)
+
+compilation_metadata ::=
+  '{'
+    total_provisions ','
+    total_elements ','
+    ambiguity_count ','
+    [warnings]
+  '}'
+
+total_provisions ::= integer
+total_elements   ::= integer
+ambiguity_count  ::= integer
+warnings         ::= '[' string { ',' string } ']'
+
+(* --- Terminal Types --- *)
+
+string         ::= '""' character { character } '""'
+integer        ::= digit { digit }
+float          ::= digit { digit } '.' digit { digit }
+boolean        ::= '"true"' | '"false"'
+iso8601_date   ::= string    (* YYYY-MM-DD *)
+iso8601_datetime ::= string  (* YYYY-MM-DDTHH:MM:SS.ssssssZ *)
+array          ::= '[' value { ',' value } ']'
+number         ::= integer | float
+digit          ::= '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'

@@ -1,0 +1,345 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://ortus.civicos.ai/schemas/ir/rule_ir_document.schema.json",
+  "title": "RuleIRDocument",
+  "description": "Dialect 2: Compiled evaluable rules. ORTUS Law-as-Code Compiler.",
+  "type": "object",
+  "required": [
+    "ir_type",
+    "ir_version",
+    "document_id",
+    "tenant_id",
+    "compilation_source",
+    "legal_ir_hash",
+    "rules",
+    "compilation_metadata"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ir_type": {
+      "type": "string",
+      "const": "rule_ir"
+    },
+    "ir_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "document_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "compilation_source": {
+      "$ref": "#/definitions/compilation_source"
+    },
+    "legal_ir_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "compilation_metadata": {
+      "$ref": "#/definitions/compilation_metadata"
+    }
+  },
+  "definitions": {
+    "compilation_source": {
+      "type": "object",
+      "required": [
+        "source_legal_ir_id",
+        "transformation_pass",
+        "pass_version",
+        "compiled_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_legal_ir_id": {
+          "type": "string"
+        },
+        "transformation_pass": {
+          "type": "string"
+        },
+        "pass_version": {
+          "type": "string"
+        },
+        "compiled_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "rule_type",
+        "description",
+        "source_provision_ids",
+        "source_element_ids",
+        "evaluation",
+        "verdict_logic",
+        "priority",
+        "scope",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "rule_type": {
+          "type": "string",
+          "enum": [
+            "exemption_evaluation",
+            "eligibility_determination",
+            "compliance_check",
+            "threshold_evaluation",
+            "temporal_validation",
+            "conflict_resolution",
+            "scope_determination"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "source_provision_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "source_element_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evaluation": {
+          "$ref": "#/definitions/evaluation"
+        },
+        "verdict_logic": {
+          "$ref": "#/definitions/verdict_logic"
+        },
+        "priority": {
+          "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/definitions/scope"
+        },
+        "provenance": {
+          "$ref": "#/definitions/provenance"
+        }
+      }
+    },
+    "evaluation": {
+      "type": "object",
+      "required": [
+        "logic",
+        "conditions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "logic": {
+          "type": "string",
+          "enum": [
+            "all_conditions_met",
+            "any_condition_met",
+            "majority_conditions_met",
+            "weighted_threshold",
+            "cascade"
+          ]
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/condition"
+          }
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "required": [
+        "condition_id",
+        "field",
+        "operator",
+        "value",
+        "source_element",
+        "confidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "condition_id": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string",
+          "enum": [
+            "equals",
+            "not_equals",
+            "greater_than",
+            "less_than",
+            "greater_than_or_equal",
+            "less_than_or_equal",
+            "in",
+            "not_in",
+            "contains",
+            "not_contains",
+            "between",
+            "exists",
+            "not_exists"
+          ]
+        },
+        "value": {},
+        "source_element": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "verdict_logic": {
+      "type": "object",
+      "required": [
+        "on_all_met",
+        "on_any_failed",
+        "on_ambiguous"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "on_all_met": {
+          "$ref": "#/definitions/verdict_outcome"
+        },
+        "on_any_failed": {
+          "$ref": "#/definitions/verdict_outcome"
+        },
+        "on_ambiguous": {
+          "$ref": "#/definitions/verdict_outcome"
+        }
+      }
+    },
+    "verdict_outcome": {
+      "type": "object",
+      "required": [
+        "verdict",
+        "reason_code"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "accept",
+            "reject",
+            "needs_review"
+          ]
+        },
+        "reason_code": {
+          "type": "string"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": [
+        "municipality",
+        "jurisdiction",
+        "effective_date"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "municipality": {
+          "type": "string"
+        },
+        "jurisdiction": {
+          "type": "string"
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "expiry_date": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source_legal_ir_id",
+        "source_legal_ir_hash",
+        "transformation_pass",
+        "pass_version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_legal_ir_id": {
+          "type": "string"
+        },
+        "source_legal_ir_hash": {
+          "type": "string"
+        },
+        "transformation_pass": {
+          "type": "string"
+        },
+        "pass_version": {
+          "type": "string"
+        }
+      }
+    },
+    "compilation_metadata": {
+      "type": "object",
+      "required": [
+        "total_rules",
+        "total_conditions",
+        "ambiguity_propagated_count",
+        "element_coverage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total_rules": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_conditions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ambiguity_propagated_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "element_coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0.0"
+}

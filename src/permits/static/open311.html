@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+  <title>Open311 · ORTUS Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="main" class="container">
+    <header class="page-header">
+      <h1>Open311 Explorer</h1>
+      <p>Exercise the GeoReport v2 surface — discovery, services, and service requests.</p>
+    </header>
+
+    <div id="alert-host"></div>
+
+    <div class="split" style="grid-template-columns: 260px 1fr;">
+      <aside class="card">
+        <div class="card-header">Endpoints</div>
+        <div id="endpoint-list" role="tablist"></div>
+      </aside>
+
+      <section class="card">
+        <div class="card-header" id="endpoint-title">Select an endpoint</div>
+        <div class="card-body">
+          <div id="endpoint-form"></div>
+          <div style="margin-top: 16px;">
+            <div class="row-space">
+              <h3 style="margin: 0; font-size: 14px;">Response</h3>
+              <span id="resp-status" class="small muted"></span>
+            </div>
+            <pre id="resp-body" class="json-view" style="margin-top: 8px;">Select an endpoint and press Send.</pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    ORTUS.ensureLogin(startApp);
+
+    function startApp() {
+    ORTUS.renderNav("open311");
+
+    const endpoints = [
+      {
+        id: "discovery",
+        label: "GET Discovery",
+        method: "GET",
+        title: "GET /open311/v2/discovery.json",
+        fields: [],
+        url: () => "/open311/v2/discovery.json",
+      },
+      {
+        id: "services",
+        label: "GET Services",
+        method: "GET",
+        title: "GET /open311/v2/services.json",
+        fields: [
+          { id: "jurisdiction_id", label: "jurisdiction_id", type: "tenant", required: true },
+        ],
+        url: (f) => `/open311/v2/services.json?jurisdiction_id=${encodeURIComponent(f.jurisdiction_id)}`,
+      },
+      {
+        id: "service-def",
+        label: "GET Service Definition",
+        method: "GET",
+        title: "GET /open311/v2/services/{code}.json",
+        fields: [
+          { id: "jurisdiction_id", label: "jurisdiction_id", type: "tenant", required: true },
+          { id: "service_code", label: "service_code", type: "select", required: true,
+            options: ["fence-permit", "shed-permit", "window-replacement-permit", "garage-door-replacement-permit"] },
+        ],
+        url: (f) => `/open311/v2/services/${encodeURIComponent(f.service_code)}.json?jurisdiction_id=${encodeURIComponent(f.jurisdiction_id)}`,
+      },
+      {
+        id: "submit",
+        label: "POST Request",
+        method: "POST",
+        title: "POST /open311/v2/requests.json",
+        fields: [
+          { id: "jurisdiction_id", label: "jurisdiction_id", type: "tenant", required: true },
+          { id: "service_code", label: "service_code", type: "select", required: true,
+            options: ["fence-permit", "shed-permit", "window-replacement-permit", "garage-door-replacement-permit"] },
+          { id: "api_key", label: "api_key", type: "text", required: true, default: "ortus-open311-public" },
+          { id: "first_name", label: "first_name", type: "text" },
+          { id: "last_name", label: "last_name", type: "text" },
+          { id: "email", label: "email", type: "text" },
+          { id: "address_string", label: "address_string", type: "text" },
+          { id: "description", label: "description", type: "textarea", default: "6ft cedar fence in rear yard." },
+          { id: "attribute[fence_height_ft]", label: "attribute[fence_height_ft]", type: "text", default: "6" },
+          { id: "attribute[fence_material]", label: "attribute[fence_material]", type: "text", default: "cedar" },
+          { id: "attribute[fence_location]", label: "attribute[fence_location]", type: "text", default: "rear" },
+          { id: "attribute[zoning_district]", label: "attribute[zoning_district]", type: "text", default: "R-1" },
+          { id: "attribute[parcel_id]", label: "attribute[parcel_id]", type: "text", default: "parcel-001" },
+        ],
+        body: (f) => f,
+        url: () => "/open311/v2/requests.json",
+      },
+      {
+        id: "list",
+        label: "GET Requests List",
+        method: "GET",
+        title: "GET /open311/v2/requests.json",
+        fields: [
+          { id: "jurisdiction_id", label: "jurisdiction_id", type: "tenant", required: true },
+          { id: "service_code", label: "service_code (optional)", type: "text" },
+          { id: "page", label: "page", type: "text", default: "1" },
+          { id: "page_size", label: "page_size", type: "text", default: "20" },
+        ],
+        url: (f) => {
+          const p = new URLSearchParams({ jurisdiction_id: f.jurisdiction_id });
+          if (f.service_code) p.set("service_code", f.service_code);
+          if (f.page) p.set("page", f.page);
+          if (f.page_size) p.set("page_size", f.page_size);
+          return `/open311/v2/requests.json?${p}`;
+        },
+      },
+      {
+        id: "single",
+        label: "GET Request by ID",
+        method: "GET",
+        title: "GET /open311/v2/requests/{id}.json",
+        fields: [
+          { id: "jurisdiction_id", label: "jurisdiction_id", type: "tenant", required: true },
+          { id: "service_request_id", label: "service_request_id", type: "text", required: true },
+        ],
+        url: (f) => `/open311/v2/requests/${encodeURIComponent(f.service_request_id)}.json?jurisdiction_id=${encodeURIComponent(f.jurisdiction_id)}`,
+      },
+    ];
+
+    const listHost = document.getElementById("endpoint-list");
+    endpoints.forEach((ep, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tab";
+      btn.style.display = "block";
+      btn.style.width = "100%";
+      btn.style.textAlign = "left";
+      btn.textContent = ep.label;
+      btn.addEventListener("click", () => selectEndpoint(ep));
+      listHost.appendChild(btn);
+      if (i === 0) btn.classList.add("active");
+    });
+
+    selectEndpoint(endpoints[0]);
+
+    function selectEndpoint(ep) {
+      document.querySelectorAll("#endpoint-list .tab").forEach(b => b.classList.remove("active"));
+      const activeBtn = Array.from(document.querySelectorAll("#endpoint-list .tab")).find(b => b.textContent === ep.label);
+      if (activeBtn) activeBtn.classList.add("active");
+
+      document.getElementById("endpoint-title").textContent = ep.title;
+      const host = document.getElementById("endpoint-form");
+      host.innerHTML = "";
+      ep.fields.forEach(f => host.appendChild(renderField(f)));
+      const send = document.createElement("button");
+      send.type = "button";
+      send.textContent = "Send Request";
+      send.style.marginTop = "8px";
+      send.addEventListener("click", () => sendRequest(ep));
+      host.appendChild(send);
+    }
+
+    function renderField(f) {
+      const wrap = document.createElement("div");
+      wrap.className = "form-row";
+      const label = document.createElement("label");
+      label.textContent = f.label + (f.required ? " *" : "");
+      label.setAttribute("for", "f-" + f.id);
+      wrap.appendChild(label);
+
+      let el;
+      if (f.type === "textarea") {
+        el = document.createElement("textarea");
+        el.rows = 3;
+      } else if (f.type === "select") {
+        el = document.createElement("select");
+        (f.options || []).forEach(opt => {
+          const o = document.createElement("option");
+          o.value = opt; o.textContent = opt;
+          el.appendChild(o);
+        });
+      } else if (f.type === "tenant") {
+        el = document.createElement("select");
+        ORTUS.KNOWN_TENANTS.forEach(t => {
+          const o = document.createElement("option");
+          o.value = t; o.textContent = t;
+          if (t === ORTUS.getTenant()) o.selected = true;
+          el.appendChild(o);
+        });
+      } else {
+        el = document.createElement("input");
+        el.type = "text";
+      }
+      el.id = "f-" + f.id;
+      el.name = f.id;
+      if (f.default != null && !el.value) el.value = f.default;
+      wrap.appendChild(el);
+      return wrap;
+    }
+
+    async function sendRequest(ep) {
+      const form = {};
+      ep.fields.forEach(f => {
+        const node = document.getElementById("f-" + f.id);
+        if (node) form[f.id] = node.value;
+      });
+      for (const f of ep.fields) {
+        if (f.required && !form[f.id]) {
+          ORTUS.showAlert(document.getElementById("alert-host"), `Missing required field: ${f.label}`, "error");
+          return;
+        }
+      }
+      ORTUS.clearAlert(document.getElementById("alert-host"));
+      const statusEl = document.getElementById("resp-status");
+      const bodyEl = document.getElementById("resp-body");
+      statusEl.textContent = "Sending…";
+      bodyEl.textContent = "";
+
+      const url = ep.url(form);
+      try {
+        const opts = { method: ep.method };
+        if (ep.method === "POST" && ep.body) {
+          opts.body = ep.body(form);
+        }
+        const data = await ORTUS.apiFetch(url, opts);
+        statusEl.textContent = "200 OK";
+        bodyEl.textContent = ORTUS.jsonPretty(data);
+      } catch (err) {
+        statusEl.textContent = err.status ? `${err.status} Error` : "Network error";
+        bodyEl.textContent = err.body ? ORTUS.jsonPretty(err.body) : err.message;
+      }
+    }
+    }
+  </script>
+</body>
+</html>

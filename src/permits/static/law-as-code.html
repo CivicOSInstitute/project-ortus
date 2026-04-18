@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'">
+  <title>Law-as-Code · ORTUS Admin</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="main" class="container">
+    <header class="page-header">
+      <h1>Law-as-Code Pipeline</h1>
+      <p>Paste ordinance text — ORTUS extracts provisions, compiles legal structure, and evaluates compliance.</p>
+    </header>
+
+    <div id="alert-host"></div>
+
+    <div class="split">
+      <section class="card">
+        <div class="card-header">Ordinance Input</div>
+        <div class="card-body">
+          <div class="form-row">
+            <label for="muni">Municipality</label>
+            <select id="muni"></select>
+          </div>
+          <div class="form-row">
+            <label for="source-title">Source Title (optional)</label>
+            <input type="text" id="source-title" placeholder="e.g., Springfield Fence Ordinance §152.04">
+          </div>
+          <div class="form-row">
+            <label for="ord-text">Ordinance Text</label>
+            <textarea id="ord-text" class="mono" rows="18" placeholder="Paste ordinance or municipal code text here...">Section 152.04 Fence Height Restrictions.
+
+(a) No fence in a residential district shall exceed 6 feet in height in rear or side yards.
+(b) Front-yard fences shall not exceed 4 feet.
+(c) Fences on corner lots are limited to 3 feet within 25 feet of the intersection.</textarea>
+          </div>
+          <div class="row">
+            <button id="btn-convert" type="button">Analyze Ordinance</button>
+            <button id="btn-clear" class="btn-secondary" type="button">Clear Output</button>
+            <label class="row small" style="margin: 0; gap: 6px;">
+              <input type="checkbox" id="toggle-advanced" style="width:auto; min-height:0;">
+              <span>Advanced</span>
+            </label>
+            <span id="status" class="muted small"></span>
+          </div>
+
+          <details style="margin-top: 18px;">
+            <summary>Evaluate against test fact set (optional)</summary>
+            <label for="fact-json">Fact Set JSON</label>
+            <textarea id="fact-json" class="mono" rows="8" placeholder='{"fence_height_ft": 7, "fence_location": "rear"}'>{
+  "fence_height_ft": 7,
+  "fence_location": "rear"
+}</textarea>
+            <p class="small muted">Populates the Compliance Check tab with per-rule pass/fail once you've analyzed text.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">Pipeline Output</div>
+        <div class="tabs" id="tabs-pipeline">
+          <button class="tab active" data-tab="elements" type="button">Extracted Provisions</button>
+          <button class="tab" data-tab="legal" type="button">Legal Structure</button>
+          <button class="tab" data-tab="rule" type="button">Compliance Rules</button>
+          <button class="tab" data-tab="eval" type="button">Compliance Check</button>
+        </div>
+
+        <div id="panel-elements" class="tab-panel active">
+          <div id="elements-body"><div class="empty">Analyze text to see extracted provisions.</div></div>
+        </div>
+        <div id="panel-legal" class="tab-panel">
+          <div id="legal-body"><div class="empty">Legal structure will render here.</div></div>
+        </div>
+        <div id="panel-rule" class="tab-panel">
+          <div id="rule-body"><div class="empty">Compliance rules will render here.</div></div>
+        </div>
+        <div id="panel-eval" class="tab-panel">
+          <div id="eval-body"><div class="empty">Provide a fact set and analyze text to see compliance results.</div></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="common.js"></script>
+  <script>
+    ORTUS.ensureLogin(() => ORTUS.renderNav("law-as-code"));
+
+    const muniSelect = document.getElementById("muni");
+    ORTUS.KNOWN_TENANTS.forEach(t => {
+      const opt = document.createElement("option");
+      opt.value = t;
+      opt.textContent = t;
+      if (t === ORTUS.getTenant()) opt.selected = true;
+      muniSelect.appendChild(opt);
+    });
+    muniSelect.addEventListener("change", e => ORTUS.setTenant(e.target.value));
+    window.addEventListener("ortus:tenant-changed", e => { muniSelect.value = e.detail.tenant; });
+
+    const tabBar = document.getElementById("tabs-pipeline");
+    ORTUS.addTabA11y(tabBar, { label: "Pipeline output views" });
+    tabBar.querySelectorAll(".tab").forEach(t => {
+      t.addEventListener("click", () => {
+        tabBar.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(x => x.classList.remove("active"));
+        t.classList.add("active");
+        document.getElementById("panel-" + t.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Advanced toggle: hides the raw-JSON bodies in the Legal / Rule panels.
+    const advancedToggle = document.getElementById("toggle-advanced");
+    advancedToggle.addEventListener("change", applyAdvanced);
+
+    function applyAdvanced() {
+      const on = advancedToggle.checked;
+      document.querySelectorAll("[data-advanced-only]").forEach(el => {
+        el.classList.toggle("hidden", !on);
+      });
+    }
+
+    const alertHost = document.getElementById("alert-host");
+    const statusEl = document.getElementById("status");
+    let lastLegalIR = null;
+
+    document.getElementById("btn-convert").addEventListener("click", onConvert);
+    document.getElementById("btn-clear").addEventListener("click", clearOutputs);
+
+    async function onConvert() {
+      const text = document.getElementById("ord-text").value.trim();
+      if (!text) {
+        ORTUS.showAlert(alertHost, "Enter ordinance text before analyzing.", "error");
+        return;
+      }
+      ORTUS.clearAlert(alertHost);
+      statusEl.textContent = "Analyzing…";
+      const btn = document.getElementById("btn-convert");
+      btn.disabled = true;
+
+      try {
+        const body = {
+          text,
+          municipality_id: muniSelect.value,
+          source_title: document.getElementById("source-title").value.trim(),
+        };
+        const legalIR = await ORTUS.apiFetch("/api/v1/convert", { method: "POST", body });
+        lastLegalIR = legalIR;
+        renderElements(legalIR);
+        renderLegal(legalIR);
+        renderRuleIR(legalIR);
+        renderEvaluation(legalIR);
+        applyAdvanced();
+        statusEl.textContent = `Done — ${legalIR.compilation_metadata?.total_provisions ?? 0} provisions, ${legalIR.compilation_metadata?.total_elements ?? 0} provisions extracted.`;
+      } catch (err) {
+        ORTUS.showAlert(alertHost, "Analysis failed: " + err.message, "error");
+        statusEl.textContent = "";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function clearOutputs() {
+      lastLegalIR = null;
+      document.getElementById("elements-body").innerHTML = '<div class="empty">Analyze text to see extracted provisions.</div>';
+      document.getElementById("legal-body").innerHTML = '<div class="empty">Legal structure will render here.</div>';
+      document.getElementById("rule-body").innerHTML = '<div class="empty">Compliance rules will render here.</div>';
+      document.getElementById("eval-body").innerHTML = '<div class="empty">Provide a fact set and analyze text to see compliance results.</div>';
+      statusEl.textContent = "";
+      ORTUS.clearAlert(alertHost);
+    }
+
+    function renderElements(ir) {
+      const rows = [];
+      (ir.provisions || []).forEach(p => {
+        (p.elements || []).forEach(el => {
+          const cond = (el.conditions || [])[0]?.expression || {};
+          rows.push({
+            provision: p.provision_id,
+            element_type: el.element_type,
+            subject: cond.field || "—",
+            operator: cond.operator || "—",
+            threshold: cond.value != null ? cond.value : "—",
+            unit: cond.unit || "—",
+            confidence: typeof el.confidence === "number" ? el.confidence.toFixed(2) : "—",
+          });
+        });
+      });
+      const body = document.getElementById("elements-body");
+      if (!rows.length) {
+        body.innerHTML = '<div class="empty">No provisions extracted.</div>';
+        return;
+      }
+      body.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Provision</th><th>Type</th><th>Subject</th><th>Op</th><th>Threshold</th><th>Unit</th><th>Confidence</th></tr></thead>
+            <tbody>${rows.map(r => `
+              <tr>
+                <td class="mono">${ORTUS.escapeHtml(r.provision)}</td>
+                <td>${ORTUS.escapeHtml(r.element_type)}</td>
+                <td>${ORTUS.escapeHtml(r.subject)}</td>
+                <td>${ORTUS.escapeHtml(r.operator)}</td>
+                <td>${ORTUS.escapeHtml(r.threshold)}</td>
+                <td>${ORTUS.escapeHtml(r.unit)}</td>
+                <td>${ORTUS.escapeHtml(r.confidence)}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderLegal(ir) {
+      const count = (ir.provisions || []).length;
+      document.getElementById("legal-body").innerHTML = `
+        <div class="stack">
+          <p class="small muted">${count} provision${count === 1 ? "" : "s"} parsed from the source document.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Provision</th><th>Elements</th><th>Text Snippet</th></tr></thead>
+              <tbody>${(ir.provisions || []).map(p => `
+                <tr>
+                  <td class="mono">${ORTUS.escapeHtml(p.provision_id)}</td>
+                  <td>${(p.elements || []).length}</td>
+                  <td>${ORTUS.escapeHtml((p.text || "").slice(0, 160))}${(p.text || "").length > 160 ? "…" : ""}</td>
+                </tr>
+              `).join("")}</tbody>
+            </table>
+          </div>
+          <details data-advanced-only class="hidden">
+            <summary>Raw Legal IR JSON</summary>
+            <pre class="json-view">${ORTUS.escapeHtml(ORTUS.jsonPretty(ir))}</pre>
+          </details>
+        </div>
+      `;
+    }
+
+    function renderRuleIR(ir) {
+      const rules = [];
+      (ir.provisions || []).forEach(p => {
+        (p.elements || []).forEach(el => {
+          (el.conditions || []).forEach(c => {
+            const expr = c.expression || {};
+            if (!expr.operator) return;
+            rules.push({
+              rule_id: `${p.provision_id}.r${rules.length + 1}`,
+              source: p.provision_id,
+              element: el.element_type,
+              field: expr.field,
+              operator: expr.operator,
+              threshold: expr.value,
+              unit: expr.unit,
+            });
+          });
+        });
+      });
+      const body = document.getElementById("rule-body");
+      if (!rules.length) {
+        body.innerHTML = '<div class="empty">No machine-applicable rules derived from this text.</div>';
+        return;
+      }
+      body.innerHTML = `
+        <div class="stack">
+          <p class="small muted">Derived from threshold elements. The canonical Legal→Rule compile happens server-side at permit submission time.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Rule ID</th><th>Source</th><th>Element</th><th>Field</th><th>Op</th><th>Threshold</th><th>Unit</th></tr></thead>
+              <tbody>${rules.map(r => `
+                <tr>
+                  <td class="mono">${ORTUS.escapeHtml(r.rule_id)}</td>
+                  <td class="mono">${ORTUS.escapeHtml(r.source)}</td>
+                  <td>${ORTUS.escapeHtml(r.element)}</td>
+                  <td>${ORTUS.escapeHtml(r.field)}</td>
+                  <td>${ORTUS.escapeHtml(r.operator)}</td>
+                  <td>${ORTUS.escapeHtml(r.threshold)}</td>
+                  <td>${ORTUS.escapeHtml(r.unit)}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+          <details data-advanced-only class="hidden">
+            <summary>Raw Rule IR JSON</summary>
+            <pre class="json-view">${ORTUS.escapeHtml(ORTUS.jsonPretty({ rules }))}</pre>
+          </details>
+        </div>
+      `;
+    }
+
+    function renderEvaluation(ir) {
+      const body = document.getElementById("eval-body");
+      const factRaw = document.getElementById("fact-json").value.trim();
+      if (!factRaw) {
+        body.innerHTML = '<div class="empty">Enter a fact set JSON and analyze again to see compliance results.</div>';
+        return;
+      }
+      let facts;
+      try { facts = JSON.parse(factRaw); }
+      catch (e) {
+        body.innerHTML = `<div class="alert alert-error">Fact set JSON is invalid: ${ORTUS.escapeHtml(e.message)}</div>`;
+        return;
+      }
+      const results = [];
+      (ir.provisions || []).forEach(p => {
+        (p.elements || []).forEach(el => {
+          (el.conditions || []).forEach(c => {
+            const expr = c.expression || {};
+            if (!expr.operator || expr.field == null) return;
+            const actual = facts[expr.field];
+            const verdict = evaluate(actual, expr.operator, expr.value);
+            results.push({
+              provision: p.provision_id,
+              field: expr.field,
+              operator: expr.operator,
+              threshold: expr.value,
+              unit: expr.unit,
+              actual,
+              verdict,
+            });
+          });
+        });
+      });
+      if (!results.length) {
+        body.innerHTML = '<div class="empty">No evaluable rules in this document.</div>';
+        return;
+      }
+      body.innerHTML = `
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Provision</th><th>Check</th><th>Result</th></tr></thead>
+            <tbody>${results.map(r => `
+              <tr>
+                <td class="mono">${ORTUS.escapeHtml(r.provision)}</td>
+                <td>${ORTUS.escapeHtml(describeRule(r))}</td>
+                <td>${verdictCell(r)}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function describeRule(r) {
+      const op = opWord(r.operator);
+      const unit = r.unit ? " " + r.unit : "";
+      return `${r.field} must be ${op} ${r.threshold}${unit}`;
+    }
+
+    function opWord(op) {
+      switch (op) {
+        case "<=": return "≤";
+        case ">=": return "≥";
+        case "<":  return "<";
+        case ">":  return ">";
+        case "==": return "equal to";
+        case "!=": return "not equal to";
+        default: return op;
+      }
+    }
+
+    function verdictCell(r) {
+      const actual = r.actual == null ? "(missing)" : `${r.actual}${r.unit ? " " + r.unit : ""}`;
+      const threshold = `${r.threshold}${r.unit ? " " + r.unit : ""}`;
+      if (r.verdict === "pass") {
+        return `<div><span class="badge badge-pass">pass</span></div>
+          <div class="small muted">${ORTUS.escapeHtml(r.field)}: ${ORTUS.escapeHtml(actual)} — within ${ORTUS.escapeHtml(threshold)} limit</div>`;
+      }
+      if (r.verdict === "fail") {
+        return `<div><span class="badge badge-fail">fail</span></div>
+          <div class="small" style="color: var(--c-danger);">${ORTUS.escapeHtml(r.field)}: ${ORTUS.escapeHtml(actual)} EXCEEDS ${r.operator.includes("<") ? "maximum" : "threshold"} ${ORTUS.escapeHtml(threshold)}</div>`;
+      }
+      return `<div><span class="badge">unknown</span></div>
+        <div class="small muted">${ORTUS.escapeHtml(r.field)}: ${ORTUS.escapeHtml(actual)}</div>`;
+    }
+
+    function evaluate(actual, op, threshold) {
+      if (actual == null) return "unknown";
+      const a = Number(actual);
+      const t = Number(threshold);
+      if (Number.isNaN(a) || Number.isNaN(t)) return "unknown";
+      switch (op) {
+        case "<=": return a <= t ? "pass" : "fail";
+        case ">=": return a >= t ? "pass" : "fail";
+        case "<":  return a <  t ? "pass" : "fail";
+        case ">":  return a >  t ? "pass" : "fail";
+        case "==": return a === t ? "pass" : "fail";
+        case "!=": return a !== t ? "pass" : "fail";
+        default: return "unknown";
+      }
+    }
+  </script>
+</body>
+</html>

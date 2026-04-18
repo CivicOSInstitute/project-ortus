@@ -515,3 +515,83 @@ def filter_rules_by_verdict(
         item for item in bridge_result["rule_verdicts"]
         if item["verdict"]["status"] == verdict_status
     ]
+
+
+# ---------------------------------------------------------------------------
+# Dual-input support (P1): RuleIRDocument + legacy dicts
+# ---------------------------------------------------------------------------
+
+def _normalize_compilation_to_legacy(compilation: Any) -> dict[str, Any]:
+    """
+    Accept either a legacy compilation dict or a RuleIRDocument and return
+    a legacy compilation dict suitable for evaluate_compiled_rules().
+
+    This is the single normalization point that enables dual-input:
+    - If compilation is a dict with "ir_source": "rule_ir", it was produced
+      by compile_ir() and is already in legacy format.
+    - If compilation is a RuleIRDocument, it is compiled via compile_ir().
+    - Otherwise, it is a legacy compilation dict (from compile_source()).
+    """
+    # Check for RuleIRDocument instance
+    try:
+        from src.ir.schemas.rule_ir_schema import RuleIRDocument
+        if isinstance(compilation, RuleIRDocument):
+            from rule_compiler import compile_ir
+            return compile_ir(compilation)
+    except ImportError:
+        pass
+
+    # Already a dict (legacy or compile_ir output)
+    if isinstance(compilation, dict):
+        return compilation
+
+    raise TypeError(
+        f"Expected dict or RuleIRDocument, got {type(compilation).__name__}"
+    )
+
+
+def evaluate_rules_unified(
+    compilation: Any,
+    policy_context: dict[str, Any] | None = None,
+    require_policy_context: bool = False,
+    require_evidence_refs: bool = False,
+    enforce_citations: bool = False,
+    skip_ambiguity_checks: bool = False,
+) -> dict[str, Any]:
+    """
+    Unified evaluation entry point that accepts both legacy compilation dicts
+    and RuleIRDocument instances.
+
+    This is the P1 dual-input path. Internally delegates to evaluate_compiled_rules()
+    after normalizing the input.
+
+    Parameters
+    ----------
+    compilation : dict or RuleIRDocument
+        Either a legacy compilation result (from compile_source) or a
+        RuleIRDocument (from the IR pipeline).
+    policy_context : dict, optional
+        Governance policy context passed to each DRK evaluation.
+    require_policy_context : bool, default False
+        Fail-safe: require explicit policy_context per evaluation.
+    require_evidence_refs : bool, default False
+        Fail-safe: require reviewed_artifact_ref per evaluation.
+    enforce_citations : bool, default False
+        If True, rules with 0 citations are downgraded to needs_review.
+    skip_ambiguity_checks : bool, default False
+        Skip ambiguity/invalidity classification (for testing valid rules).
+
+    Returns
+    -------
+    dict
+        Same bridge result format as evaluate_compiled_rules().
+    """
+    normalized = _normalize_compilation_to_legacy(compilation)
+    return evaluate_compiled_rules(
+        compilation=normalized,
+        policy_context=policy_context,
+        require_policy_context=require_policy_context,
+        require_evidence_refs=require_evidence_refs,
+        enforce_citations=enforce_citations,
+        skip_ambiguity_checks=skip_ambiguity_checks,
+    )

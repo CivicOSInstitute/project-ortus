@@ -18,23 +18,28 @@ This paper defines the architecture in ten sections: principles, problem stateme
 
 ## 1) Principles
 
-1. **Assurance before speed**  
-   Every accepted artifact must be reviewable and reconstructable by an independent evaluator.
+1. **Deterministic by default**  
+   Equivalent inputs produce equivalent outputs. No hidden state, no probabilistic drift in governance decisions.
 
-2. **Determinism over convenience**  
-   Equivalent inputs and policy context should yield equivalent validation outcomes.
+2. **Fail-safe by default**  
+   Uncertain state, missing evidence, or policy ambiguity defaults to rejection. The system never guesses on behalf of the public.
 
-3. **Policy in-band, not afterthought**  
-   Compliance, retention, security, and approval checks are enforced during production, not after publication.
+3. **Deny-by-default integration**  
+   The E4 Integration Gate blocks all inputs by default. Passage requires explicit, verifiable evidence.
 
-4. **Traceability by default**  
-   Every output is linked to origin prompts/templates, schema versions, test evidence, and approval decisions.
+4. **Provider-agnostic governance**  
+   Any AI model or intelligence source may be connected. No source can bypass DRK and PRAESIDIUM controls. Governance remains invariant as models change.
 
-5. **Composable controls**  
-   Domain-specific checks can be added without weakening baseline governance guarantees.
+5. **Evidence-bound outputs**  
+   Every decision carries reason codes, deterministic traces, and audit artifacts. Auditability is structural, not optional.
 
-6. **Fail-safe operation**  
-   Uncertain state, missing evidence, or policy ambiguity defaults to rejection or manual hold.
+6. **Controlled non-determinism**  
+   Generative outputs are allowed for exploration and recommendation, but only deterministic, traceable, rule-bound outputs can be executed in public-service workflows.
+
+7. **Build for scale**  
+   The system is designed for concurrent operation across multiple municipalities with independent governance policies, high-volume decision throughput, independent layer scaling, long-term evidence growth, and zero-downtime model adapter swaps.
+
+These principles supersede earlier versions. For the canonical text, see the project design principles document.
 
 ---
 
